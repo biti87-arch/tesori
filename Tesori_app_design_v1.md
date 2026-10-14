@@ -194,7 +194,7 @@ Tipo di insediamento → numero di oggetti, speciali e offset; grado = PL − of
 | Stile | A4, margini 20/15 mm; titoli Gelasio grassetto #C45911 (stessa metrica di Georgia), testo Tinos giustificato (stessa metrica di Times New Roman), tabelle della Collana (#D4A84B, #8B6914, #F5EDD0/#FAF3E0), condizioni di stato in rosso #C00000, numero di pagina centrato. Font incorporati nell'app (funziona offline); ★ → *, → → », ≥/≤ → >=/<= (caratteri assenti dai font) |
 | File | `sorgenti/pdf.js` (jsPDF 2.5.2 in `sorgenti/vendor/`, font in `sorgenti/font/`); nome del file es. `Partenza_L8_Brann_2026-10-05.pdf` |
 
-## E. CORREZIONI PER LA V2.7.1 (da aggiungere alla sezione K di `Tesori_database_design_v2.md`)
+## E. CORREZIONI PER LA V2.7.1 ✅ (applicate nel manuale v2.7.1 e nel database v1.2, vedi G)
 
 | # | Dove | Correzione |
 |---|---|---|
@@ -203,3 +203,17 @@ Tipo di insediamento → numero di oggetti, speciali e offset; grado = PL − of
 | K8 | Cap. 3, pergamene | Righe «Pergamena di livello N (classe)» → «Pergamene di grado N (classe)» con la sotto-tabella B2; 107 righe nuove «Pergamene di grado N» in coda ai gradi 1–5 e 7–20; prezzo della pergamena di 1° livello 25 mo (colonna dello Stregone), che sostituisce i 50 mo della A15 (le pozioni restano con la A15) |
 | K9 | Cap. 2, Composizione del tesoro | Grado 3 e gradi 4–20: 1d2 parte / Oggetto vario; il tipo di parte con 1d2 (grado 3) o 1d3 (gradi 4–20), come nella nota ¹ |
 | K10 | Cap. 4, equipaggiamento di partenza | «Seconda arma dall'8° livello»: l'app la legge come regola interpretativa (vedi sezione C); da confermare nel testo del manuale |
+
+## G. DATABASE v1.2 ✅ (14/10/2026, allineamento al Manuale dei Tesori v2.7.1)
+
+Decisioni in `Tesori_v2.7.1_correzioni_design_v1.md` (D1–D21, sezione «Da allineare nell'app»). La sezione E è chiusa: K6–K10 sono nel manuale v2.7.1 e nel Vol. 2 2.5.9.
+
+| Punto | Nel database v1.2 / nell'app |
+|---|---|
+| Fonti | `sorgenti/docx/`: Manuale dei Tesori v2.7.1, Vol. 2 2.5.9, Vol. 3 2.5.5; `aggiorna_db_v12.py` (v1.1 → v1.2), `verifica_v12.py` (controllo riga per riga contro il manuale) |
+| Righe dei gradi | 2.667, nome in tabella uguale al manuale; G½ #94 e G1 #127 pietre ioun (pergamene del G1 128–133); G4 #24/#32 Pozione di Cura ferite gravi / di Rimuovi malattia (LI 9, 1.350 mo); note D7 e G4 #64; K5 |
+| Pergamene | classe sempre casuale anche nelle 14 righe che ne indicavano una (il pulsante per cambiare classe resta) |
+| Sotto-tabelle | Granate 1–18 nell'ordine del manuale (miccia #15); voci brevi del manuale; testi e CD / ore del Vol. 3 2.5.5 (niente più «stimata»); Siero anti malattia 16 / 18 (D13); Oro nodulo e Tormalina sfera (D9, D10) |
+| Liste degli incantesimi | lette dal Vol. 2 2.5.9 con le colonne mappate tramite gridSpan (D18): corretto lo sfasamento del Fattucchiere (3°, 5°, 6°); Convocatore 6° senza Teletrasporto (D19); Arcanista e Oracolo identici a Stregone e Sacerdote, restano alias |
+| Segnalazioni K | tutte applicate: tolte dalle righe, l'elenco resta con lo stato |
+| Test | `test_motore.js`, prova 8: righe per grado, pietre ioun, pozioni del G4, ordine delle Granate, Verga +2, CD, liste |

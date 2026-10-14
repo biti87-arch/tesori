@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const M = require('./motore.js');
-const DB = require('./tesori_db_v1.1.json');
+const DB = require('./tesori_db_v1.2.json');
 const INC = require('./incantesimi.json');
 const S = DB.sottotabelle, RG = DB.regole;
 
@@ -168,7 +168,30 @@ prova('7. Pergamene: livelli 1–9, prezzo dello Stregone, classe con quel livel
   });
   assert(DB.oggetti.filter(o => o.rimando_rif && o.rimando_rif.foglio === 'pergamene').length === 121, 'righe pergamene');
   m.CLASSI.forEach(c => assert(m.listaDi(c)['1'] && m.listaDi(c)['4'], c));
+  assert(DB.oggetti.every(o => !o.rimando_rif || o.rimando_rif.foglio !== 'pergamene' || o.rimando_rif.classe === null), 'pergamene con classe');
   return n.toLocaleString('it-IT') + ' pergamene; ' + m.CLASSI.length + ' classi';
+});
+
+// 8. allineamento al Manuale dei Tesori v2.7.1 (database v1.2)
+prova('8. Database v1.2: righe e voci della v2.7.1', () => {
+  const tot = { '½': 94, '1': 133, '2': 112, '3': 89, '4': 98, '5': 115, '6': 97, '7': 113, '8': 165, '9': 158, '10': 188, '11': 196, '12': 259, '13': 185, '14': 159, '15': 133, '16': 74, '17': 95, '18': 73, '19': 74, '20': 57 };
+  M.GRADI.forEach(g => assert(m.tabelle[g].length === tot[g], 'G' + g + ' ' + m.tabelle[g].length));
+  const r = (g, n) => m.tabelle[g][n - 1];
+  assert(r('½', 94).rimando_rif.foglio === 'pietre_ioun' && r('1', 127).rimando_rif.foglio === 'pietre_ioun', 'pietre ioun G½ #94 / G1 #127');
+  assert(r('1', 128).categoria === 'Pergamena' && r('1', 133).categoria === 'Pergamena', 'pergamene G1 128–133');
+  assert(r('4', 24).nome_italiano === 'Pozione di Cura ferite gravi' && r('4', 32).nome_italiano === 'Pozione di Rimuovi malattia' && r('4', 24).prezzo === 1350, 'pozioni G4');
+  const gran = S.alchemiche.filter(a => a.tabella === 'Granate').sort((a, b) => a.n - b.n).map(a => a.oggetto);
+  assert(gran.length === 18 && gran[10] === 'Granata chiodata' && gran[14] === 'Granata a miccia', 'ordine Granate');
+  assert(S.verghe_metamagiche.filter(v => v.verga === '+2').map(v => v.tiro).join() === Array.from({ length: 17 }, (_, i) => i + 1).join(), 'Verga +2 1–17');
+  assert(S.alchemiche.every(a => !/stimata/.test(a.cd_ore || '')), 'CD stimate');
+  assert(S.alchemiche.find(a => a.oggetto === 'Siero anti malattia').cd_ore === '16 / 18', 'Siero anti malattia');
+  assert(!/Linguistica/.test(JSON.stringify(S.pietre_ioun)) && !/PF negativi/.test(JSON.stringify(S.pietre_ioun)), 'pietre ioun D9/D10');
+  assert(!m.liste.Convocatore['6'].some(x => /Teletrasporto/.test(x)), 'Convocatore 6° senza Teletrasporto');
+  assert(m.liste.Fattucchiere['3'].length === 76 && m.liste.Fattucchiere['5'].length === 43 && m.liste.Fattucchiere['6'].length === 40, 'Fattucchiere 3°/5°/6°');
+  const G1 = r('1', 123); let ok = true;
+  for (let i = 0; i < 200; i++) { const x = m.risolvi(G1); if (!/^Granata a pallini|^Granata a miccia/.test(x.nome)) ok = false; }
+  assert(ok, 'G1 #123 fuori dalle granate di grado 1');
+  return '2.667 righe, ' + gran.length + ' granate, ' + Object.keys(m.liste).length + ' liste';
 });
 
 // 2. nessun tiro fuori intervallo (in fondo: conta tutti i lanci dei test)

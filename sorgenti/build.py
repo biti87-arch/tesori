@@ -11,7 +11,7 @@ t = leggi('template.html')
 FONT = json.dumps({k: base64.b64encode(open(os.path.join(R, 'font', k + '.ttf'), 'rb').read()).decode() for k in ('tinos-r', 'tinos-b', 'tinos-i', 'gelasio-b')})
 for k, v in (('__JSPDF__', leggi('vendor/jspdf.umd.min.js').replace('</script', '<\\/script')), ('__FONT__', FONT),
              ('__PDF__', leggi('pdf.js')), ('__MOTORE__', leggi('motore.js')),
-             ('__DATI__', mini('tesori_db_v1.1.json')), ('__INC__', mini('incantesimi.json'))):
+             ('__DATI__', mini('tesori_db_v1.2.json')), ('__INC__', mini('incantesimi.json'))):
     assert t.count(k) == 1, k
     t = t.replace(k, v)
 if len(sys.argv) > 1:
