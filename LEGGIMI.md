@@ -13,7 +13,7 @@ App dei Tesori per il Manuale dei Tesori v2.7.1 (database v1.2): tesori casuali 
 ## File
 - `sorgenti/motore.js`: tutti gli algoritmi di tiro (funzioni pure, dado sostituibile).
 - `sorgenti/template.html`: interfaccia (5 schede).
-- `Tesori_app_design_v1.md`: decisioni A–E, fa fede.
+- `Tesori_app_design_v1.md`: decisioni A–H, fa fede.
 
 ## Versioni native
 - Android: Capacitor (`android/`, `capacitor.config.json`, `package.json`); workflow `.github/workflows/apk.yml` → Release `v1.0.N` con `Tesori-N.apk`.

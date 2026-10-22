@@ -165,7 +165,7 @@
     }
     // ---------- Partenza ----------
     if (res.modo === 'partenza') {
-      titolo(res.titolo ? res.titolo : 'Equipaggiamento di partenza', (res.titolo ? 'Equipaggiamento di partenza · ' : '') + res.livello + '° livello · tetto di Sintonia ' + (res.tetto ? '+' + res.tetto : '—') + ' · ' + data);
+      titolo(res.titolo ? res.titolo : 'Equipaggiamento di partenza', (res.titolo ? 'Equipaggiamento di partenza · ' : '') + res.livello + '° livello' + (res.eccezione ? ' · Eccezione: sintonia piena' : '') + ' · ' + data);
       if (res.combattimento.length) {
         sezione('Equipaggiamento da combattimento');
         tabella(['Voce', 'Scelta'], res.combattimento.map(c => [c.voce, c.scelta != null ? c.candidati[c.scelta] : c.candidati.join(' oppure ')]), [30, 70]);
@@ -179,8 +179,10 @@
       if (res.parti.length) {
         sezione('Parti di potenziamento');
         paragrafo('Il giocatore sceglie e applica le parti che vuole entro il tetto di ogni oggetto (la somma dei valori non può superarlo); quelle non applicate non si conservano. Le caselle spuntate sono le parti già segnate come applicate nell\'app.', { pt: 9.5, stile: 'italic' });
+        (res.sintonia || []).forEach(x => paragrafo('Sintonia ' + x.titolo.toLowerCase() + ': ' + x.etichetta + '.', { pt: 9.5, giustifica: false }));
+        if (res.eccezione) paragrafo('Eccezione: ogni oggetto ha la sintonia piena.', { pt: 9.5, colore: GRIGIO, giustifica: false });
         res.parti.forEach(p => {
-          spazio(20); y += 3; font('Tinos', 'bold', 12, ARANCIO); y += lh(12); doc.text(pulisci((p.oggetto === p.categoria ? p.oggetto : p.oggetto + ' (' + p.categoria.toLowerCase() + ')') + ' · tetto ' + p.tetto), ML, y);
+          spazio(20); y += 3; font('Tinos', 'bold', 12, ARANCIO); y += lh(12); doc.text(pulisci((p.oggetto === p.categoria ? p.oggetto : p.oggetto + ' (' + p.categoria.toLowerCase() + ')') + (p.nonSintonizzato ? ' · non sintonizzata' : ' · tetto ' + p.tetto)), ML, y);
           p.gruppi.forEach(g => {
             spazio(16); y += 2; font('Tinos', 'bold', 10.5, BORDO); y += lh(10.5);
             doc.text(pulisci('Parti ' + g.valore + ' (' + g.parti.length + ')'), ML, y);
@@ -190,15 +192,20 @@
       }
       sezione('Pozioni e oro');
       res.pozioni.forEach(p => voce(p.nome, fmt(p.prezzo)));
-      paragrafo('Oro: a cura del DM.', { pt: 9.5, stile: 'italic' });
+      (res.pozioniExtra || []).filter(p => p.nome).forEach(p => { const q = m.num(p.quantita) || 1; voce((q > 1 ? q + ' × ' : '') + p.nome, fmt(q * m.num(p.prezzo))); });
+      if (m.num(res.oro)) voce('Oro', fmt(m.num(res.oro))); else paragrafo('Oro: a cura del DM.', { pt: 9.5, stile: 'italic' });
     }
     // ---------- totale e numeri di pagina ----------
     const tt = m.totale(res);
-    spazio(14); y += 4;
+    spazio(tt.oro ? 32 : 14); y += 4;
     doc.setFillColor.apply(doc, RIGA_A); doc.setDrawColor.apply(doc, BORDO); doc.rect(ML, y, W, 9, 'FD');
-    font('Tinos', 'bold', 11); doc.text('Totale', ML + 2, y + 6);
+    font('Tinos', 'bold', 11); doc.text(tt.oro ? 'Totale oggetti' : 'Totale', ML + 2, y + 6);
     doc.text(pulisci(fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : '')), ML + W - 2, y + 6, { align: 'right' });
     y += 9;
+    if (tt.oro) [['Oro', tt.oro], ['Totale complessivo', tt.complessivo]].forEach(([e, v]) => {
+      doc.setFillColor.apply(doc, RIGA_A); doc.setDrawColor.apply(doc, BORDO); doc.rect(ML, y, W, 9, 'FD');
+      font('Tinos', 'bold', 11); doc.text(e, ML + 2, y + 6); doc.text(pulisci(fmt(v)), ML + W - 2, y + 6, { align: 'right' }); y += 9;
+    });
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) { doc.setPage(i); font('Tinos', 'normal', 9, GRIGIO); doc.text(String(i), PAG_W / 2, PAG_H - 10, { align: 'center' }); }
     return doc;

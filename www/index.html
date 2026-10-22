@@ -907,6 +907,25 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
 
     // ---------- equipaggiamento di partenza (C7) ----------
     const tetto = L => L >= 17 ? 5 : L >= 15 ? 4 : L >= 12 ? 3 : L >= 9 ? 2 : L >= 4 ? 1 : 0;
+    // Tabella della Sintonia per una coppia (due armi, oppure armatura e scudo): [tutta su uno, divisa: primo, secondo]
+    const SINTONIA_COPPIA = L => L >= 20 ? [5, 5, 4] : L >= 17 ? [5, 4, 3] : L >= 15 ? [4, 3, 3] : L >= 12 ? [3, 2, 2] : L >= 9 ? [2, 1, 1] : L >= 8 ? [1, 1, 1] : L >= 4 ? [1, 0, 0] : [0, 0, 0];
+    function distribuzioni(L, nomi) {
+      const [s, a, b] = SINTONIA_COPPIA(L), out = [];
+      if (!s) return out;
+      if (a) {
+        out.push({ id: 'divisa', valori: [a, b], etichetta: nomi[0] + ' +' + a + ' · ' + nomi[1] + ' +' + b });
+        if (a !== b) out.push({ id: 'divisa2', valori: [b, a], etichetta: nomi[0] + ' +' + b + ' · ' + nomi[1] + ' +' + a });
+      }
+      out.push({ id: 'primo', valori: [s, 0], etichetta: 'Tutta su ' + nomi[0] + ' (+' + s + ')' });
+      out.push({ id: 'secondo', valori: [0, s], etichetta: 'Tutta su ' + nomi[1] + ' (+' + s + ')' });
+      return out;
+    }
+    const distribuzione = (L, nomi, id) => { const l = distribuzioni(L, nomi); return l.find(x => x.id === id) || l[0] || null; };
+    const POZIONI_RAPIDE = [
+      { nome: 'Pozione di Cura ferite leggere', prezzo: 100 }, { nome: 'Pozione di Cura ferite moderate', prezzo: 400 },
+      { nome: 'Pozione di Cura ferite gravi', prezzo: 900 }, { nome: 'Pozione di Ristorare inferiore', prezzo: 400 },
+      { nome: 'Pozione di Rimuovi malattia', prezzo: 1350 }, { nome: 'Pozione di Protezione dal male', prezzo: 100 }];
+    const num = x => { const n = parseFloat(String(x == null ? '' : x).replace(/\./g, '').replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
     const pozione = L => L >= 9 ? { nome: 'Pozione di Cura ferite gravi', prezzo: 900 } : L >= 5 ? { nome: 'Pozione di Cura ferite moderate', prezzo: 400 } : { nome: 'Pozione di Cura ferite leggere', prezzo: 100 };
     function candidatiArma(categoria, tipo) {
       const pre = categoria === 'semplice' ? 'Arma semplice' : 'Arma da guerra';
@@ -942,9 +961,11 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
       return gruppi;
     }
     /* opz: {livello, marzialista, armatura:{usa, categoria}, scudo:{usa, tipi:[]}, armi:[{modo:'vol3'|'classe'|'libera', categoria, tipo, tabella, nome, distanza}],
-             compensazioni:{armatura:'oggetto'|'parti', scudo:'oggetto'|'parti'}, secondaArmaDistanza} */
+             compensazioni:{armatura:'oggetto'|'parti', scudo:'oggetto'|'parti'}, secondaArmaDistanza,
+             sintonia:{armi, difesa} (id della distribuzione, vedi distribuzioni), eccezione (sintonia piena),
+             altreArmature:[{categoria}], altriScudi:[{tipi:[]}] (solo con l'eccezione)} */
     function partenza(opz) {
-      const L = opz.livello, T = tetto(L), out = { modo: 'partenza', opz, livello: L, tetto: T, combattimento: [], vari: [], extra: [], parti: [], pozioni: [], data: Date.now() };
+      const L = opz.livello, T = tetto(L), ecc = !!opz.eccezione, out = { modo: 'partenza', opz, livello: L, tetto: T, eccezione: ecc, sintonia: [], combattimento: [], vari: [], extra: [], parti: [], pozioni: [], pozioniExtra: [], oro: '', data: Date.now() };
       const tiri = [];
       // 1. combattimento
       if (opz.marzialista) out.combattimento.push({ voce: 'Armatura', candidati: ['Bracciali dell\'armatura +' + Math.max(1, T)], nota: 'contano come armatura (B9)' });
@@ -956,6 +977,17 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
         const l = S.armi_armature_vol3.filter(a => a.tipo === 'Scudo' && (opz.scudo.tipi || []).some(t => a.nome.startsWith(SCUDI[t])));
         out.combattimento.push({ voce: 'Scudo', candidati: dueDiversi(l, tiri, 'scudo').map(a => a.nome + ' (' + fmt(a.prezzo) + ')') });
       }
+      const armaturaPrincipale = opz.marzialista || (opz.armatura && opz.armatura.usa);
+      const altreArmature = ecc && armaturaPrincipale ? (opz.altreArmature || []) : [];
+      const altriScudi = ecc && opz.scudo && opz.scudo.usa ? (opz.altriScudi || []) : [];
+      altreArmature.forEach((a, i) => {
+        const l = S.armi_armature_vol3.filter(x => x.tipo === 'Armatura' && x.categoria === 'Armatura ' + a.categoria);
+        out.combattimento.push({ voce: 'Armatura ' + (i + 2) + ' (' + a.categoria + ')', candidati: dueDiversi(l, tiri, 'armatura').map(x => x.nome + ' (' + fmt(x.prezzo) + ')'), nota: 'eccezione: sintonia piena' });
+      });
+      altriScudi.forEach((sc, i) => {
+        const l = S.armi_armature_vol3.filter(x => x.tipo === 'Scudo' && (sc.tipi || []).some(t => x.nome.startsWith(SCUDI[t])));
+        out.combattimento.push({ voce: 'Scudo ' + (i + 2), candidati: dueDiversi(l, tiri, 'scudo').map(x => x.nome + ' (' + fmt(x.prezzo) + ')'), nota: 'eccezione: sintonia piena' });
+      });
       (opz.armi || []).forEach((a, i) => {
         const voce = 'Arma ' + (i + 1) + (a.distanza ? ' (a distanza)' : ' (da mischia)');
         if (a.modo === 'classe') out.combattimento.push({ voce, candidati: [tabellaClasse(a.tabella, tiri), tabellaClasse(a.tabella, tiri)], nota: 'Tabella Armi di Classe: ' + a.tabella });
@@ -978,19 +1010,28 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
         else out.extra.push({ motivo, scelta: 'oggetto', tesoro: { ruolo: 'partenza', grado: String(L), tipo: 'vario', tiri: [], oggetto: oggettoVario(L, {}) } });
       });
       if (nArmi === 0) out.extra.push({ motivo: 'Niente armi', scelta: 'oggetto', tesoro: { ruolo: 'partenza', grado: String(L), tipo: 'vario', tiri: [], oggetto: oggettoVario(L, {}) } });
-      // 4. parti
+      // 4. parti: tetto di ogni oggetto secondo la tabella della Sintonia (coppie divise), oppure pieno con l'eccezione
       if (T >= 1) {
-        if (usaArmatura) out.parti.push({ oggetto: opz.marzialista ? 'Bracciali dell\'armatura' : 'Armatura', categoria: 'Armatura', tetto: '+' + T, gruppi: listaParti('Armatura', T) });
-        if (opz.scudo && opz.scudo.usa) out.parti.push({ oggetto: 'Scudo', categoria: 'Scudo', tetto: '+' + T, gruppi: listaParti('Scudo', T) });
-        (opz.armi || []).forEach((a, i) => {
-          if (i === 1 && L < 8) return;                // la Sintonia copre due armi dall'8°
-          const cat = a.distanza ? 'Arma a distanza' : 'Arma da mischia';
-          out.parti.push({ oggetto: 'Arma ' + (i + 1), categoria: cat, tetto: '+' + T, gruppi: listaParti(cat, T) });
-        });
-        if (secondaArma) {
-          const cat = opz.secondaArmaDistanza ? 'Arma a distanza' : 'Arma da mischia';
-          out.parti.push({ oggetto: 'Seconda arma (compensazione)', categoria: cat, tetto: '+' + T, gruppi: listaParti(cat, T) });
-        }
+        const voce = (oggetto, categoria, v) => v >= 1 ? { oggetto, categoria, tetto: '+' + v, gruppi: listaParti(categoria, v) }
+          : { oggetto, categoria, tetto: '—', gruppi: [], nonSintonizzato: true };
+        const sint = opz.sintonia || {};
+        const coppia = (chiave, ogg, nomi, titolo) => {          // ogg: [{oggetto, categoria}]
+          if (ecc) return ogg.map(o => voce(o.oggetto, o.categoria, T));
+          if (ogg.length < 2) return ogg.map(o => voce(o.oggetto, o.categoria, T));
+          const dist = distribuzione(L, nomi, sint[chiave]);
+          out.sintonia.push({ chiave, titolo, etichetta: dist.etichetta });
+          return ogg.map((o, i) => voce(o.oggetto, o.categoria, i < 2 ? dist.valori[i] : 0));
+        };
+        const difesa = [];
+        if (usaArmatura) difesa.push({ oggetto: opz.marzialista ? 'Bracciali dell\'armatura' : 'Armatura', categoria: 'Armatura' });
+        if (opz.scudo && opz.scudo.usa) difesa.push({ oggetto: 'Scudo', categoria: 'Scudo' });
+        const nomiDifesa = difesa.map(o => o.oggetto);
+        out.parti.push(...coppia('difesa', difesa, nomiDifesa, 'Armatura e scudo'));
+        altreArmature.forEach((a, i) => out.parti.push(voce('Armatura ' + (i + 2), 'Armatura', T)));
+        altriScudi.forEach((a, i) => out.parti.push(voce('Scudo ' + (i + 2), 'Scudo', T)));
+        const armi = (opz.armi || []).map((a, i) => ({ oggetto: 'Arma ' + (i + 1), categoria: a.distanza ? 'Arma a distanza' : 'Arma da mischia' }));
+        if (secondaArma) armi.push({ oggetto: 'Seconda arma (compensazione)', categoria: opz.secondaArmaDistanza ? 'Arma a distanza' : 'Arma da mischia' });
+        out.parti.push(...coppia('armi', armi, ['Arma 1', 'Arma 2'], 'Armi'));
       }
       // 5. pozioni
       const p = pozione(L); out.pozioni = [p, p];
@@ -1046,11 +1087,17 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
     function totale(r) {
       let mo = 0, senza = 0;
       tesoriDi(r).forEach(t => { if (t.tipo === 'parte') return; if (t.oggetto.prezzo == null) senza++; else mo += t.oggetto.prezzo; });
-      if (r.modo === 'partenza') r.pozioni.forEach(p => { mo += p.prezzo; });
-      return { mo, senza };
+      let oro = 0;
+      if (r.modo === 'partenza') {
+        r.pozioni.forEach(p => { mo += p.prezzo; });
+        (r.pozioniExtra || []).forEach(p => { mo += num(p.quantita) * num(p.prezzo); });
+        oro = num(r.oro);
+      }
+      return { mo, senza, oro, complessivo: mo + oro };
     }
     const fmtNum = n => { const [i, dec] = String(Math.round(n * 100) / 100).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec ? ',' + dec : ''); };
     const fmt = n => n == null ? '—' : fmtNum(n) + ' mo';
+    const rigaPozione = p => { const q = num(p.quantita) || 1; return (q > 1 ? fmtNum(q) + ' × ' : '') + p.nome + ' · ' + fmt(q * num(p.prezzo)); };
     function rigaTesto(t) {
       if (t.tipo === 'parte') return '- G' + t.grado + ' · Parte ' + t.parte.categoria + ' ' + t.parte.valore + ': ' + t.parte.capacita;
       const o = t.oggetto;
@@ -1065,16 +1112,19 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
       if (r.modo === 'grado') righe.push('Tesoro di grado ' + r.grado + ' × ' + r.quanti);
       if (r.modo === 'mercato') righe.push('Mercato: ' + r.tipo + ', livello ' + r.livello + (r.grado ? ', grado ' + r.grado : ''));
       if (r.modo === 'partenza') {
-        righe.push('Equipaggiamento di partenza, ' + r.livello + '° livello');
+        righe.push('Equipaggiamento di partenza, ' + r.livello + '° livello' + (r.eccezione ? ' (eccezione: sintonia piena)' : ''));
+        (r.sintonia || []).forEach(x => righe.push('Sintonia ' + x.titolo.toLowerCase() + ': ' + x.etichetta));
         r.combattimento.forEach(c => righe.push('- ' + c.voce + ': ' + c.candidati.join(' / ')));
       }
       tesoriDi(r).forEach(t => righe.push(rigaTesto(t)));
       if (r.modo === 'partenza') {
-        r.parti.forEach(p => righe.push('- Parti per ' + p.oggetto + ' (tetto ' + p.tetto + '): ' + p.gruppi.map(g => g.valore + ' ' + g.parti.map(x => x.capacita).join(', ')).join(' · ')));
+        r.parti.forEach(p => righe.push(p.nonSintonizzato ? '- ' + p.oggetto + ': non sintonizzata' : '- Parti per ' + p.oggetto + ' (tetto ' + p.tetto + '): ' + p.gruppi.map(g => g.valore + ' ' + g.parti.map(x => x.capacita).join(', ')).join(' · ')));
         r.pozioni.forEach(p => righe.push('- ' + p.nome + ' · ' + fmt(p.prezzo)));
+        (r.pozioniExtra || []).filter(p => p.nome).forEach(p => righe.push('- ' + rigaPozione(p)));
       }
       const tt = totale(r);
-      righe.push('Totale: ' + fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : ''));
+      if (tt.oro) righe.push('Totale oggetti: ' + fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : ''), 'Oro: ' + fmt(tt.oro), 'Totale complessivo: ' + fmt(tt.complessivo));
+      else righe.push('Totale: ' + fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : '') + (r.modo === 'partenza' ? '\nOro: a cura del DM' : ''));
       return righe.join('\n');
     }
 
@@ -1084,7 +1134,7 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
       risolvi, oggettoVario, parte, capacitaCasuale, valoreParte, composizione, ritrovamento,
       tesoroPerLivello, tesoroPerGrado, ritiraTesoro, colonnaLivello,
       pergamene, pergamenaSingola, ritiraIncantesimo, cambiaClasse, aggiornaPrezzoPergamene, sommaPergamene,
-      partenza, ritiraParte, tetto, pozione, candidatiArma, tabellaClasse,
+      partenza, ritiraParte, tetto, pozione, candidatiArma, tabellaClasse, distribuzioni, distribuzione, POZIONI_RAPIDE, rigaPozione, num,
       mercato, infoInsediamento, gradoMercato, totale, testo, fmt, fmtNum, eSpeciale, leggiTira
     };
   }
@@ -1261,7 +1311,7 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
     }
     // ---------- Partenza ----------
     if (res.modo === 'partenza') {
-      titolo(res.titolo ? res.titolo : 'Equipaggiamento di partenza', (res.titolo ? 'Equipaggiamento di partenza · ' : '') + res.livello + '° livello · tetto di Sintonia ' + (res.tetto ? '+' + res.tetto : '—') + ' · ' + data);
+      titolo(res.titolo ? res.titolo : 'Equipaggiamento di partenza', (res.titolo ? 'Equipaggiamento di partenza · ' : '') + res.livello + '° livello' + (res.eccezione ? ' · Eccezione: sintonia piena' : '') + ' · ' + data);
       if (res.combattimento.length) {
         sezione('Equipaggiamento da combattimento');
         tabella(['Voce', 'Scelta'], res.combattimento.map(c => [c.voce, c.scelta != null ? c.candidati[c.scelta] : c.candidati.join(' oppure ')]), [30, 70]);
@@ -1275,8 +1325,10 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
       if (res.parti.length) {
         sezione('Parti di potenziamento');
         paragrafo('Il giocatore sceglie e applica le parti che vuole entro il tetto di ogni oggetto (la somma dei valori non può superarlo); quelle non applicate non si conservano. Le caselle spuntate sono le parti già segnate come applicate nell\'app.', { pt: 9.5, stile: 'italic' });
+        (res.sintonia || []).forEach(x => paragrafo('Sintonia ' + x.titolo.toLowerCase() + ': ' + x.etichetta + '.', { pt: 9.5, giustifica: false }));
+        if (res.eccezione) paragrafo('Eccezione: ogni oggetto ha la sintonia piena.', { pt: 9.5, colore: GRIGIO, giustifica: false });
         res.parti.forEach(p => {
-          spazio(20); y += 3; font('Tinos', 'bold', 12, ARANCIO); y += lh(12); doc.text(pulisci((p.oggetto === p.categoria ? p.oggetto : p.oggetto + ' (' + p.categoria.toLowerCase() + ')') + ' · tetto ' + p.tetto), ML, y);
+          spazio(20); y += 3; font('Tinos', 'bold', 12, ARANCIO); y += lh(12); doc.text(pulisci((p.oggetto === p.categoria ? p.oggetto : p.oggetto + ' (' + p.categoria.toLowerCase() + ')') + (p.nonSintonizzato ? ' · non sintonizzata' : ' · tetto ' + p.tetto)), ML, y);
           p.gruppi.forEach(g => {
             spazio(16); y += 2; font('Tinos', 'bold', 10.5, BORDO); y += lh(10.5);
             doc.text(pulisci('Parti ' + g.valore + ' (' + g.parti.length + ')'), ML, y);
@@ -1286,15 +1338,20 @@ const FONT_PDF = {"tinos-r": "AAEAAAAOAIAAAwBgR0RFRgwiC6sAAE0YAAAAhEdQT1NO0Vb+AA
       }
       sezione('Pozioni e oro');
       res.pozioni.forEach(p => voce(p.nome, fmt(p.prezzo)));
-      paragrafo('Oro: a cura del DM.', { pt: 9.5, stile: 'italic' });
+      (res.pozioniExtra || []).filter(p => p.nome).forEach(p => { const q = m.num(p.quantita) || 1; voce((q > 1 ? q + ' × ' : '') + p.nome, fmt(q * m.num(p.prezzo))); });
+      if (m.num(res.oro)) voce('Oro', fmt(m.num(res.oro))); else paragrafo('Oro: a cura del DM.', { pt: 9.5, stile: 'italic' });
     }
     // ---------- totale e numeri di pagina ----------
     const tt = m.totale(res);
-    spazio(14); y += 4;
+    spazio(tt.oro ? 32 : 14); y += 4;
     doc.setFillColor.apply(doc, RIGA_A); doc.setDrawColor.apply(doc, BORDO); doc.rect(ML, y, W, 9, 'FD');
-    font('Tinos', 'bold', 11); doc.text('Totale', ML + 2, y + 6);
+    font('Tinos', 'bold', 11); doc.text(tt.oro ? 'Totale oggetti' : 'Totale', ML + 2, y + 6);
     doc.text(pulisci(fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : '')), ML + W - 2, y + 6, { align: 'right' });
     y += 9;
+    if (tt.oro) [['Oro', tt.oro], ['Totale complessivo', tt.complessivo]].forEach(([e, v]) => {
+      doc.setFillColor.apply(doc, RIGA_A); doc.setDrawColor.apply(doc, BORDO); doc.rect(ML, y, W, 9, 'FD');
+      font('Tinos', 'bold', 11); doc.text(e, ML + 2, y + 6); doc.text(pulisci(fmt(v)), ML + W - 2, y + 6, { align: 'right' }); y += 9;
+    });
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) { doc.setPage(i); font('Tinos', 'normal', 9, GRIGIO); doc.text(String(i), PAG_W / 2, PAG_H - 10, { align: 'center' }); }
     return doc;
@@ -1340,13 +1397,15 @@ let G = {
   tab: 'tesoro',
   tesoro: { modo: 'livello', livello: 5, grado: '5', quanti: 2, parti: true, armi: true },
   partenza: { livello: 5, marzialista: false, armatura: { usa: true, categoria: 'media' }, scudo: { usa: false, tipi: ['leggero', 'pesante'] },
-    armi: [{ modo: 'vol3', categoria: 'guerra', tipo: 'mischia', distanza: false, tabella: 'Marzialista', nome: '' }], compensazioni: { armatura: 'oggetto', scudo: 'oggetto' }, secondaArmaDistanza: false },
+    armi: [{ modo: 'vol3', categoria: 'guerra', tipo: 'mischia', distanza: false, tabella: 'Marzialista', nome: '' }], compensazioni: { armatura: 'oggetto', scudo: 'oggetto' }, secondaArmaDistanza: false,
+    sintonia: { armi: 'divisa', difesa: 'divisa' }, eccezione: false, altreArmature: [], altriScudi: [] },
   mercato: { tipo: 'Città', livello: 5, grado: '' , pergLiv: 1 },
   consulta: { q: '', grado: '', cat: '', sotto: '', pClasse: '', pLiv: '', capCat: 'Armatura', capVal: '+1', incClasse: 'Bardo', incLiv: '1' },
   ultimo: { tesoro: null, partenza: null, mercato: null, perg: null },
   storico: []
 };
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) G = Object.assign(G, s, { consulta: Object.assign(G.consulta, s.consulta || {}) }); } catch (e) { /* senza archivio */ }
+G.partenza = Object.assign({ sintonia: { armi: 'divisa', difesa: 'divisa' }, eccezione: false, altreArmature: [], altriScudi: [] }, G.partenza);
 function salvaStato() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* archivio pieno o non disponibile */ } }
 
 /* ---------- schede ---------- */
@@ -1411,7 +1470,9 @@ function piede(k, res) {
   const t = m.totale(res);
   const salvato = G.storico.some(h => h.id === res.id);
   return '<label class="field"><span class="label">' + (k === 'partenza' ? 'Nome del personaggio' : 'Titolo') + ' (per il PDF)</span><input class="search" id="titolo-' + k + '" data-set="ultimo.' + k + '.titolo" value="' + esc(res.titolo || '') + '" placeholder="' + (k === 'partenza' ? 'es. Brann, guerriero' : 'facoltativo') + '"></label>' +
-    '<div class="tot"><span>Totale</span><b>' + fmt(t.mo) + (t.senza ? ' <small class="note">+ ' + t.senza + ' senza prezzo</small>' : '') + '</b></div>' +
+    (t.oro ? '<div class="tot"><span>Totale oggetti</span><b>' + fmt(t.mo) + (t.senza ? ' <small class="note">+ ' + t.senza + ' senza prezzo</small>' : '') + '</b></div>' +
+      '<div class="tot"><span>Oro</span><b>' + fmt(t.oro) + '</b></div><div class="tot"><span>Totale complessivo</span><b>' + fmt(t.complessivo) + '</b></div>'
+    : '<div class="tot"><span>Totale</span><b>' + fmt(t.mo) + (t.senza ? ' <small class="note">+ ' + t.senza + ' senza prezzo</small>' : '') + '</b></div>') +
     '<div class="azioni"><button class="btn" data-act="salva" data-k="' + k + '">' + (salvato ? 'Aggiorna nello storico' : 'Salva') + '</button>' +
     '<button class="btn" data-act="copia" data-k="' + k + '">Copia</button><button class="btn" data-act="condividi" data-k="' + k + '">Condividi</button>' +
     '<button class="btn pri" data-act="pdf" data-k="' + k + '">PDF</button></div>';
@@ -1441,6 +1502,40 @@ function vistaTesoro() {
 }
 
 /* ---------- Partenza ---------- */
+const SEL = 'style="padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-width:0;width:100%"';
+function selectSintonia(chiave, titolo, L, nomi, id) {
+  const l = m.distribuzioni(L, nomi), cur = m.distribuzione(L, nomi, id);
+  return '<label class="field"><span class="note">' + titolo + '</span><select data-set="partenza.sintonia.' + chiave + '" ' + SEL + '>' +
+    l.map(x => '<option value="' + x.id + '"' + (x.id === cur.id ? ' selected' : '') + '>' + esc(x.etichetta) + '</option>').join('') + '</select></label>';
+}
+function vistaSintonia(P, L, usaArm, secondaPossibile) {
+  let h = '<div class="field"><span class="label">Sintonia</span>';
+  if (m.tetto(L) >= 1 && !P.eccezione) {
+    const ogg = [];
+    if (usaArm && P.scudo.usa) ogg.push(selectSintonia('difesa', 'Armatura e scudo', L, [P.marzialista ? 'Bracciali' : 'Armatura', 'Scudo'], P.sintonia.difesa));
+    const comp = secondaPossibile && Object.values(P.compensazioni).includes('parti') && (!usaArm || !P.scudo.usa);
+    if (P.armi.length >= 2 || comp) ogg.push(selectSintonia('armi', 'Armi', L, ['Arma 1', 'Arma 2'], P.sintonia.armi));
+    if (comp) ogg.push('<div class="note">La seconda arma della compensazione divide la Sintonia con la prima, come da tabella.</div>');
+    h += ogg.length ? ogg.join('') : '<div class="note">Un solo oggetto per coppia: tetto pieno (+' + m.tetto(L) + ').</div>';
+  } else if (m.tetto(L) < 1) h += '<div class="note">Parti di potenziamento dal 4° livello.</div>';
+  h += '<label class="check"><input type="checkbox" data-chk="partenza.eccezione"' + (P.eccezione ? ' checked' : '') + '> Eccezione: sintonia piena</label>' +
+    (P.eccezione ? '<div class="note">Ogni oggetto riceve le parti al tetto pieno (+' + Math.max(1, m.tetto(L)) + ') e si possono aggiungere armature, scudi e armi. Il risultato e il PDF lo segnalano.</div>' : '');
+  return h + '</div>';
+}
+function vistaPozioniOro(r) {
+  const PX = r.pozioniExtra || (r.pozioniExtra = []);
+  return '<div class="tes" style="display:grid;gap:8px">' + r.pozioni.map(p => '<div class="nome"><span>' + esc(p.nome) + '</span><span class="pz">' + fmt(p.prezzo) + '</span></div>').join('') +
+    PX.map((p, i) => '<div class="card" style="padding:8px;display:grid;gap:6px">' +
+      '<input data-set="ultimo.partenza.pozioniExtra.' + i + '.nome" value="' + esc(p.nome) + '" placeholder="Nome della pozione" ' + SEL + '>' +
+      '<div class="row" style="gap:6px;flex-wrap:nowrap"><label class="field" style="flex:1"><span class="note">Quantità</span><input type="number" min="1" inputmode="numeric" data-set="ultimo.partenza.pozioniExtra.' + i + '.quantita" value="' + esc(p.quantita) + '" ' + SEL + '></label>' +
+      '<label class="field" style="flex:1"><span class="note">Prezzo (mo)</span><input type="number" min="0" inputmode="decimal" data-set="ultimo.partenza.pozioniExtra.' + i + '.prezzo" value="' + esc(p.prezzo) + '" ' + SEL + '></label>' +
+      '<button class="btn sm danger" style="align-self:end" data-act="pozdel" data-k="partenza" data-i="' + i + '">Togli</button></div>' +
+      '<div class="note" style="text-align:right">' + esc(p.nome ? m.rigaPozione(p) : '') + '</div></div>').join('') +
+    '<div class="row" style="gap:6px;flex-wrap:nowrap"><select data-addpoz="1" ' + SEL + '><option value="">+ Pozione dall\'elenco…</option>' +
+      m.POZIONI_RAPIDE.map((p, i) => '<option value="' + i + '">' + esc(p.nome.replace('Pozione di ', '')) + ' · ' + fmt(p.prezzo) + '</option>').join('') + '</select>' +
+      '<button class="btn sm" style="white-space:nowrap" data-act="pozadd" data-k="partenza">+ Altra</button></div>' +
+    '<label class="field"><span class="note">Oro (mo) — vuoto: a cura del DM</span><input type="number" min="0" inputmode="decimal" data-set="ultimo.partenza.oro" value="' + esc(r.oro || '') + '" placeholder="a cura del DM" ' + SEL + '></label></div>';
+}
 function vistaPartenza() {
   const P = G.partenza, r = G.ultimo.partenza, L = P.livello;
   const secondaPossibile = L >= 8 && P.armi.length === 1;
@@ -1450,8 +1545,14 @@ function vistaPartenza() {
     '<label class="check"><input type="checkbox" data-chk="partenza.marzialista"' + (P.marzialista ? ' checked' : '') + '> Marzialista (Bracciali dell\'armatura +' + Math.max(1, m.tetto(L)) + ')</label>';
   if (!P.marzialista) h += '<div class="grid2"><label class="check"><input type="checkbox" data-chk="partenza.armatura.usa"' + (P.armatura.usa ? ' checked' : '') + '> Armatura</label>' +
     (P.armatura.usa ? '<select data-set="partenza.armatura.categoria" class="field" style="padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)">' + ['leggera', 'media', 'pesante'].map(c => '<option' + (c === P.armatura.categoria ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' : '<span></span>') + '</div>';
+  if (P.eccezione && usaArm) h += P.altreArmature.map((a, i) => '<div class="grid2"><div class="row" style="justify-content:space-between"><b>Armatura ' + (i + 2) + '</b><button class="btn sm danger" data-act="pxdel" data-v="altreArmature" data-i="' + i + '">Togli</button></div>' +
+      '<select data-set="partenza.altreArmature.' + i + '.categoria">' + ['leggera', 'media', 'pesante'].map(c => '<option' + (c === a.categoria ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></div>').join('') +
+    '<button class="btn sm" data-act="pxadd" data-v="altreArmature">+ Aggiungi un\'armatura (eccezione)</button>';
   h += '<label class="check"><input type="checkbox" data-chk="partenza.scudo.usa"' + (P.scudo.usa ? ' checked' : '') + '> Scudo</label>';
   if (P.scudo.usa) h += '<div class="chips">' + ['piccolo', 'leggero', 'pesante', 'torre'].map(t => '<button class="chip" data-act="ptipo" data-v="' + t + '" aria-pressed="' + P.scudo.tipi.includes(t) + '">' + t + '</button>').join('') + '</div>';
+  if (P.eccezione && P.scudo.usa) h += P.altriScudi.map((x, i) => '<div class="card" style="padding:10px;display:grid;gap:8px"><div class="row" style="justify-content:space-between"><b>Scudo ' + (i + 2) + '</b><button class="btn sm danger" data-act="pxdel" data-v="altriScudi" data-i="' + i + '">Togli</button></div>' +
+      '<div class="chips">' + ['piccolo', 'leggero', 'pesante', 'torre'].map(t => '<button class="chip" data-act="pxtipo" data-i="' + i + '" data-v="' + t + '" aria-pressed="' + x.tipi.includes(t) + '">' + t + '</button>').join('') + '</div></div>').join('') +
+    '<button class="btn sm" data-act="pxadd" data-v="altriScudi">+ Aggiungi uno scudo (eccezione)</button>';
   h += '<div class="field"><span class="label">Armi</span>' + P.armi.map((a, i) => '<div class="card" style="padding:10px;display:grid;gap:8px">' +
       '<div class="row" style="justify-content:space-between"><b>Arma ' + (i + 1) + '</b><button class="btn sm danger" data-act="parmadel" data-i="' + i + '">Togli</button></div>' +
       '<div class="seg">' + [['vol3', 'Vol. 3'], ['classe', 'Tabella di classe'], ['libera', 'Altra']].map(([v, t]) => '<button data-act="pamodo" data-i="' + i + '" data-v="' + v + '" aria-pressed="' + (a.modo === v) + '">' + t + '</button>').join('') + '</div>' +
@@ -1460,7 +1561,8 @@ function vistaPartenza() {
       (a.modo === 'classe' ? '<select data-set="partenza.armi.' + i + '.tabella">' + ['Marzialista', 'Druido e Morfico'].map(t => '<option' + (t === a.tabella ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' : '') +
       (a.modo === 'libera' ? '<input data-set="partenza.armi.' + i + '.nome" placeholder="es. arma da fuoco, esotica…" value="' + esc(a.nome) + '" style="padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)">' : '') +
       (a.modo !== 'vol3' ? '<label class="check"><input type="checkbox" data-chk="partenza.armi.' + i + '.distanza"' + (a.distanza ? ' checked' : '') + '> Arma a distanza (per le parti)</label>' : '') +
-      '</div>').join('') + (P.armi.length < 2 ? '<button class="btn sm" data-act="parmaadd">+ Aggiungi un\'arma</button>' : '') + '</div>';
+      '</div>').join('') + (P.armi.length < (P.eccezione ? 6 : 2) ? '<button class="btn sm" data-act="parmaadd">+ Aggiungi un\'arma' + (P.armi.length >= 2 ? ' (eccezione)' : '') + '</button>' : '') +
+    (!P.eccezione && P.armi.length > 2 ? '<div class="note">Senza eccezione la Sintonia copre solo le prime due armi.</div>' : '') + '</div>';
   const comp = [];
   if (!usaArm) comp.push(['armatura', 'Niente armatura']);
   if (!P.scudo.usa) comp.push(['scudo', 'Niente scudo']);
@@ -1469,10 +1571,11 @@ function vistaPartenza() {
     (secondaPossibile && Object.values(P.compensazioni).includes('parti') ? '<label class="check"><input type="checkbox" data-chk="partenza.secondaArmaDistanza"' + (P.secondaArmaDistanza ? ' checked' : '') + '> Seconda arma a distanza</label>' : '') +
     (!secondaPossibile ? '<div class="note">Le parti per una seconda arma sono possibili dall\'8° livello, con una sola arma dichiarata.</div>' : '') + '</div>';
   if (!P.armi.length) h += '<div class="note">Niente armi: un oggetto in più di grado ' + L + '.</div>';
+  h += vistaSintonia(P, L, usaArm, secondaPossibile);
   h += '<button class="btn pri big" data-act="genera">Genera l\'equipaggiamento</button></div>';
   if (L < 2) h += '<div class="note">Il 1° livello segue le regole del Volume 1.</div>';
   if (r) {
-    h += '<div class="res"><h2>Combattimento</h2>' + r.combattimento.map((c, ci) => '<div class="tes"><div class="top"><b>' + esc(c.voce) + '</b></div><div class="chips">' +
+    h += '<div class="res">' + (r.eccezione ? '<div class="tes"><span class="tag rar">Eccezione: sintonia piena</span></div>' : '') + '<h2>Combattimento</h2>' + r.combattimento.map((c, ci) => '<div class="tes"><div class="top"><b>' + esc(c.voce) + '</b></div><div class="chips">' +
       c.candidati.map((x, xi) => '<button class="chip" data-act="scegli" data-i="' + ci + '" data-v="' + xi + '" aria-pressed="' + (c.scelta === xi) + '">' + esc(x) + '</button>').join('') + '</div>' +
       (c.nota ? '<div class="note">' + esc(c.nota) + '</div>' : '') + '</div>').join('') +
       (r.combattimento.length ? '' : '<div class="note">Nessun equipaggiamento da combattimento.</div>') +
@@ -1480,13 +1583,14 @@ function vistaPartenza() {
       '<h2>Oggetti vari</h2>' + r.vari.map((t, i) => cardTesoro(t, 'partenza', 'vari.' + i)).join('');
     if (r.extra.length) h += '<h2>Compensazioni</h2>' + r.extra.map((e, i) => e.tesoro ? '<div class="note">' + esc(e.motivo) + '</div>' + cardTesoro(e.tesoro, 'partenza', 'extra.' + i + '.tesoro') : '<div class="tes"><b>' + esc(e.motivo) + '</b><div class="txt">' + esc(e.scelta) + '</div></div>').join('');
     if (r.parti.length) h += '<h2>Parti di potenziamento</h2><div class="note">Il giocatore applica le parti che vuole entro il tetto; quelle non applicate non si conservano. Nel PDF ci sono tutte, con l\'effetto e una casella da spuntare; quelle spuntate qui escono già segnate.</div>' +
-      r.parti.map((p, pi) => '<div class="tes parti"><div class="top"><b>' + esc(p.oggetto) + '</b><span class="tag">' + esc(p.categoria) + '</span><span class="tag acc">tetto ' + p.tetto + '</span></div>' +
+      (r.sintonia || []).map(x => '<div class="note"><b>Sintonia ' + esc(x.titolo.toLowerCase()) + ':</b> ' + esc(x.etichetta) + '</div>').join('') +
+      r.parti.map((p, pi) => '<div class="tes parti"><div class="top"><b>' + esc(p.oggetto) + '</b><span class="tag">' + esc(p.categoria) + '</span><span class="tag acc">' + (p.nonSintonizzato ? 'non sintonizzata' : 'tetto ' + p.tetto) + '</span></div>' +
         p.gruppi.map((g, gi) => '<details' + det('parti.' + pi + '.' + gi, gi === 0) + '><summary>' + g.valore + ' · ' + g.parti.length + ' parti</summary>' +
           g.parti.map((c, ci) => '<div class="cap"><span class="row" style="gap:8px;flex-wrap:nowrap;min-width:0"><input type="checkbox" title="Applicata" aria-label="Applicata" style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0" data-chk="ultimo.partenza.parti.' + pi + '.gruppi.' + gi + '.parti.' + ci + '.applicata"' + (c.applicata ? ' checked' : '') + '>' +
             '<button style="all:unset;cursor:pointer;min-width:0" data-act="cap" data-k="partenza" data-p="parti.' + pi + '.gruppi.' + gi + '.parti.' + ci + '"><b>' + esc(c.capacita) + '</b></button></span>' +
             '<button class="btn ico" data-act="rp" data-k="partenza" data-p="parti.' + pi + '.gruppi.' + gi + '" data-i="' + ci + '">↻</button></div>').join('') + '</details>').join('') + '</div>').join('');
     else if (r.livello < 4) h += '<div class="note">Parti di potenziamento dal 4° livello.</div>';
-    h += '<h2>Pozioni e oro</h2><div class="tes">' + r.pozioni.map(p => '<div class="nome"><span>' + esc(p.nome) + '</span><span class="pz">' + fmt(p.prezzo) + '</span></div>').join('') + '<div class="note">Oro: a cura del DM.</div></div>' + piede('partenza', r) + '</div>';
+    h += '<h2>Pozioni e oro</h2>' + vistaPozioniOro(r) + piede('partenza', r) + '</div>';
   }
   return h + '</section>';
 }
@@ -1773,11 +1877,18 @@ document.addEventListener('click', ev => {
     case 'parmaadd': G.partenza.armi.push({ modo: 'vol3', categoria: 'guerra', tipo: 'mischia', distanza: false, tabella: 'Marzialista', nome: '' }); break;
     case 'parmadel': G.partenza.armi.splice(i, 1); break;
     case 'pamodo': G.partenza.armi[i].modo = b.dataset.v; break;
+    case 'pxadd': G.partenza[b.dataset.v].push(b.dataset.v === 'altriScudi' ? { tipi: ['leggero', 'pesante'] } : { categoria: 'media' }); break;
+    case 'pxdel': G.partenza[b.dataset.v].splice(i, 1); break;
+    case 'pxtipo': { const x = G.partenza.altriScudi[i], v = b.dataset.v; x.tipi = x.tipi.includes(v) ? x.tipi.filter(y => y !== v) : x.tipi.concat([v]); if (!x.tipi.length) x.tipi = [v]; break; }
+    case 'pozadd': (res.pozioniExtra || (res.pozioniExtra = [])).push({ nome: '', quantita: '1', prezzo: '' }); break;
+    case 'pozdel': res.pozioniExtra.splice(i, 1); break;
     case 'genera': {
       const P = clone(G.partenza);
       P.armi = P.armi.map(x => Object.assign(x, { distanza: x.modo === 'vol3' ? x.tipo === 'tiro' : x.distanza }));
       Object.keys(APERTI).filter(x => x.startsWith('parti.')).forEach(x => delete APERTI[x]);
-      nuovoRisultato('partenza', m.partenza(P)); break;
+      const prec = G.ultimo.partenza, nuovo = m.partenza(P);
+      if (prec) { nuovo.oro = prec.oro || ''; nuovo.pozioniExtra = clone(prec.pozioniExtra || []); }
+      nuovoRisultato('partenza', nuovo); break;
     }
     case 'mliv': G.mercato.livello = Math.min(20, Math.max(1, G.mercato.livello + +b.dataset.v)); G.mercato.grado = ''; break;
     case 'mgen': nuovoRisultato('mercato', m.mercato(G.mercato.tipo, G.mercato.livello, G.mercato.grado || null)); break;
@@ -1810,6 +1921,10 @@ document.addEventListener('change', ev => {
   if (t.dataset.act === 'cc') {
     const res = G.ultimo[t.dataset.k], R = get(res, t.dataset.p);
     m.cambiaClasse(R.pergamene, t.value); m.aggiornaPrezzoPergamene(R);
+  } else if (t.dataset.addpoz) {
+    if (t.value === '') return;
+    const p = m.POZIONI_RAPIDE[+t.value], r = G.ultimo.partenza;
+    (r.pozioniExtra || (r.pozioniExtra = [])).push({ nome: p.nome, quantita: '1', prezzo: String(p.prezzo) });
   } else if (t.dataset.set === 'consulta.q') return;          // gestita dall'evento input
   else if (t.dataset.set) {
     setPath(t.dataset.set, t.value);

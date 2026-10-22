@@ -131,8 +131,9 @@ prova('6. Partenza: L+1 oggetti vari, parti 2/4/6…, nessun doppione', () => {
       armi: k % 5 === 4 ? [] : [{ modo: 'vol3', categoria: 'guerra', tipo: 'mischia' }].concat(k % 2 ? [{ modo: 'vol3', categoria: 'semplice', tipo: 'tiro', distanza: true }] : []),
       compensazioni: { armatura: 'parti', scudo: 'oggetto' } });
     assert(r.vari.length === L + 1, 'oggetti vari ' + r.vari.length);
-    const T = m.tetto(L);
     r.parti.forEach(p => {
+      const T = p.nonSintonizzato ? 0 : +p.tetto.slice(1);
+      assert(T <= m.tetto(L), 'tetto oltre la tabella');
       assert(p.gruppi.length === T, 'gruppi ' + p.gruppi.length);
       p.gruppi.forEach((g, i) => {
         assert(g.parti.length === 2 * (i + 1), 'parti ' + g.valore + ' = ' + g.parti.length);
@@ -145,6 +146,38 @@ prova('6. Partenza: L+1 oggetti vari, parti 2/4/6…, nessun doppione', () => {
     assert(r.pozioni.length === 2, 'pozioni');
   }
   return 'livelli 2–20';
+});
+
+// 6b. sintonia divisa fra due armi e fra armatura e scudo; eccezione a sintonia piena; oro e pozioni manuali
+prova('6b. Partenza: sintonia divisa, eccezione, oro e pozioni', () => {
+  const T = r => r.parti.map(p => p.oggetto + ' ' + p.tetto).join(', ');
+  const base = (L, extra) => Object.assign({ livello: L, marzialista: false, armatura: { usa: true, categoria: 'media' }, scudo: { usa: true, tipi: ['pesante'] },
+    armi: [{ modo: 'vol3', categoria: 'guerra', tipo: 'mischia' }, { modo: 'vol3', categoria: 'guerra', tipo: 'mischia' }], compensazioni: {} }, extra || {});
+  const attesi = { 4: ['+1', '—'], 7: ['+1', '—'], 8: ['+1', '+1'], 9: ['+1', '+1'], 12: ['+2', '+2'], 15: ['+3', '+3'], 17: ['+4', '+3'], 20: ['+5', '+4'] };
+  Object.entries(attesi).forEach(([L, [a, b]]) => {
+    const r = m.partenza(base(+L)), t = r.parti.map(p => p.tetto);
+    assert(t.join() === [a, b, a, b].join(), 'livello ' + L + ': ' + T(r));
+  });
+  let r = m.partenza(base(12, { sintonia: { armi: 'primo', difesa: 'secondo' } }));
+  assert(T(r) === 'Armatura —, Scudo +3, Arma 1 +3, Arma 2 —', 'concentrata: ' + T(r));
+  r = m.partenza(base(17, { sintonia: { armi: 'divisa2' } }));
+  assert(r.parti[2].tetto === '+3' && r.parti[3].tetto === '+4', 'divisa invertita: ' + T(r));
+  r = m.partenza(base(12, { armi: [{ modo: 'vol3', categoria: 'guerra', tipo: 'mischia' }] }));
+  assert(r.parti.find(p => p.oggetto === 'Arma 1').tetto === '+3', 'arma sola al tetto pieno');
+  r = m.partenza(base(12, { armatura: { usa: false }, scudo: { usa: false }, armi: [{ modo: 'vol3', categoria: 'guerra', tipo: 'mischia' }], compensazioni: { armatura: 'parti' } }));
+  assert(T(r) === 'Arma 1 +2, Seconda arma (compensazione) +2', 'compensazione: ' + T(r));
+  r = m.partenza(base(12, { eccezione: true, altreArmature: [{ categoria: 'pesante' }], altriScudi: [{ tipi: ['leggero'] }] }));
+  assert(r.parti.length === 6 && r.parti.every(p => p.tetto === '+3'), 'eccezione: ' + T(r));
+  assert(r.combattimento.length === 6 && r.eccezione, 'eccezione: combattimento ' + r.combattimento.length);
+  r = m.partenza(base(12, { altreArmature: [{ categoria: 'pesante' }] }));
+  assert(r.parti.length === 4 && r.combattimento.length === 4, 'armature in più senza eccezione');
+  r = m.partenza(base(10));
+  const prima = m.totale(r).mo;
+  r.oro = '1.500'; r.pozioniExtra = [{ nome: 'Pozione di Ristorare inferiore', quantita: '3', prezzo: '400' }];
+  const tt = m.totale(r);
+  assert(tt.mo === prima + 1200 && tt.oro === 1500 && tt.complessivo === prima + 2700, 'totali ' + JSON.stringify(tt));
+  assert(/3 × Pozione di Ristorare inferiore · 1\.200 mo/.test(m.testo(r)) && /Oro: 1\.500 mo/.test(m.testo(r)), 'testo');
+  return 'livelli 4–20, eccezione, totali';
 });
 
 // 7. pergamene

@@ -347,6 +347,25 @@
 
     // ---------- equipaggiamento di partenza (C7) ----------
     const tetto = L => L >= 17 ? 5 : L >= 15 ? 4 : L >= 12 ? 3 : L >= 9 ? 2 : L >= 4 ? 1 : 0;
+    // Tabella della Sintonia per una coppia (due armi, oppure armatura e scudo): [tutta su uno, divisa: primo, secondo]
+    const SINTONIA_COPPIA = L => L >= 20 ? [5, 5, 4] : L >= 17 ? [5, 4, 3] : L >= 15 ? [4, 3, 3] : L >= 12 ? [3, 2, 2] : L >= 9 ? [2, 1, 1] : L >= 8 ? [1, 1, 1] : L >= 4 ? [1, 0, 0] : [0, 0, 0];
+    function distribuzioni(L, nomi) {
+      const [s, a, b] = SINTONIA_COPPIA(L), out = [];
+      if (!s) return out;
+      if (a) {
+        out.push({ id: 'divisa', valori: [a, b], etichetta: nomi[0] + ' +' + a + ' · ' + nomi[1] + ' +' + b });
+        if (a !== b) out.push({ id: 'divisa2', valori: [b, a], etichetta: nomi[0] + ' +' + b + ' · ' + nomi[1] + ' +' + a });
+      }
+      out.push({ id: 'primo', valori: [s, 0], etichetta: 'Tutta su ' + nomi[0] + ' (+' + s + ')' });
+      out.push({ id: 'secondo', valori: [0, s], etichetta: 'Tutta su ' + nomi[1] + ' (+' + s + ')' });
+      return out;
+    }
+    const distribuzione = (L, nomi, id) => { const l = distribuzioni(L, nomi); return l.find(x => x.id === id) || l[0] || null; };
+    const POZIONI_RAPIDE = [
+      { nome: 'Pozione di Cura ferite leggere', prezzo: 100 }, { nome: 'Pozione di Cura ferite moderate', prezzo: 400 },
+      { nome: 'Pozione di Cura ferite gravi', prezzo: 900 }, { nome: 'Pozione di Ristorare inferiore', prezzo: 400 },
+      { nome: 'Pozione di Rimuovi malattia', prezzo: 1350 }, { nome: 'Pozione di Protezione dal male', prezzo: 100 }];
+    const num = x => { const n = parseFloat(String(x == null ? '' : x).replace(/\./g, '').replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
     const pozione = L => L >= 9 ? { nome: 'Pozione di Cura ferite gravi', prezzo: 900 } : L >= 5 ? { nome: 'Pozione di Cura ferite moderate', prezzo: 400 } : { nome: 'Pozione di Cura ferite leggere', prezzo: 100 };
     function candidatiArma(categoria, tipo) {
       const pre = categoria === 'semplice' ? 'Arma semplice' : 'Arma da guerra';
@@ -382,9 +401,11 @@
       return gruppi;
     }
     /* opz: {livello, marzialista, armatura:{usa, categoria}, scudo:{usa, tipi:[]}, armi:[{modo:'vol3'|'classe'|'libera', categoria, tipo, tabella, nome, distanza}],
-             compensazioni:{armatura:'oggetto'|'parti', scudo:'oggetto'|'parti'}, secondaArmaDistanza} */
+             compensazioni:{armatura:'oggetto'|'parti', scudo:'oggetto'|'parti'}, secondaArmaDistanza,
+             sintonia:{armi, difesa} (id della distribuzione, vedi distribuzioni), eccezione (sintonia piena),
+             altreArmature:[{categoria}], altriScudi:[{tipi:[]}] (solo con l'eccezione)} */
     function partenza(opz) {
-      const L = opz.livello, T = tetto(L), out = { modo: 'partenza', opz, livello: L, tetto: T, combattimento: [], vari: [], extra: [], parti: [], pozioni: [], data: Date.now() };
+      const L = opz.livello, T = tetto(L), ecc = !!opz.eccezione, out = { modo: 'partenza', opz, livello: L, tetto: T, eccezione: ecc, sintonia: [], combattimento: [], vari: [], extra: [], parti: [], pozioni: [], pozioniExtra: [], oro: '', data: Date.now() };
       const tiri = [];
       // 1. combattimento
       if (opz.marzialista) out.combattimento.push({ voce: 'Armatura', candidati: ['Bracciali dell\'armatura +' + Math.max(1, T)], nota: 'contano come armatura (B9)' });
@@ -396,6 +417,17 @@
         const l = S.armi_armature_vol3.filter(a => a.tipo === 'Scudo' && (opz.scudo.tipi || []).some(t => a.nome.startsWith(SCUDI[t])));
         out.combattimento.push({ voce: 'Scudo', candidati: dueDiversi(l, tiri, 'scudo').map(a => a.nome + ' (' + fmt(a.prezzo) + ')') });
       }
+      const armaturaPrincipale = opz.marzialista || (opz.armatura && opz.armatura.usa);
+      const altreArmature = ecc && armaturaPrincipale ? (opz.altreArmature || []) : [];
+      const altriScudi = ecc && opz.scudo && opz.scudo.usa ? (opz.altriScudi || []) : [];
+      altreArmature.forEach((a, i) => {
+        const l = S.armi_armature_vol3.filter(x => x.tipo === 'Armatura' && x.categoria === 'Armatura ' + a.categoria);
+        out.combattimento.push({ voce: 'Armatura ' + (i + 2) + ' (' + a.categoria + ')', candidati: dueDiversi(l, tiri, 'armatura').map(x => x.nome + ' (' + fmt(x.prezzo) + ')'), nota: 'eccezione: sintonia piena' });
+      });
+      altriScudi.forEach((sc, i) => {
+        const l = S.armi_armature_vol3.filter(x => x.tipo === 'Scudo' && (sc.tipi || []).some(t => x.nome.startsWith(SCUDI[t])));
+        out.combattimento.push({ voce: 'Scudo ' + (i + 2), candidati: dueDiversi(l, tiri, 'scudo').map(x => x.nome + ' (' + fmt(x.prezzo) + ')'), nota: 'eccezione: sintonia piena' });
+      });
       (opz.armi || []).forEach((a, i) => {
         const voce = 'Arma ' + (i + 1) + (a.distanza ? ' (a distanza)' : ' (da mischia)');
         if (a.modo === 'classe') out.combattimento.push({ voce, candidati: [tabellaClasse(a.tabella, tiri), tabellaClasse(a.tabella, tiri)], nota: 'Tabella Armi di Classe: ' + a.tabella });
@@ -418,19 +450,28 @@
         else out.extra.push({ motivo, scelta: 'oggetto', tesoro: { ruolo: 'partenza', grado: String(L), tipo: 'vario', tiri: [], oggetto: oggettoVario(L, {}) } });
       });
       if (nArmi === 0) out.extra.push({ motivo: 'Niente armi', scelta: 'oggetto', tesoro: { ruolo: 'partenza', grado: String(L), tipo: 'vario', tiri: [], oggetto: oggettoVario(L, {}) } });
-      // 4. parti
+      // 4. parti: tetto di ogni oggetto secondo la tabella della Sintonia (coppie divise), oppure pieno con l'eccezione
       if (T >= 1) {
-        if (usaArmatura) out.parti.push({ oggetto: opz.marzialista ? 'Bracciali dell\'armatura' : 'Armatura', categoria: 'Armatura', tetto: '+' + T, gruppi: listaParti('Armatura', T) });
-        if (opz.scudo && opz.scudo.usa) out.parti.push({ oggetto: 'Scudo', categoria: 'Scudo', tetto: '+' + T, gruppi: listaParti('Scudo', T) });
-        (opz.armi || []).forEach((a, i) => {
-          if (i === 1 && L < 8) return;                // la Sintonia copre due armi dall'8°
-          const cat = a.distanza ? 'Arma a distanza' : 'Arma da mischia';
-          out.parti.push({ oggetto: 'Arma ' + (i + 1), categoria: cat, tetto: '+' + T, gruppi: listaParti(cat, T) });
-        });
-        if (secondaArma) {
-          const cat = opz.secondaArmaDistanza ? 'Arma a distanza' : 'Arma da mischia';
-          out.parti.push({ oggetto: 'Seconda arma (compensazione)', categoria: cat, tetto: '+' + T, gruppi: listaParti(cat, T) });
-        }
+        const voce = (oggetto, categoria, v) => v >= 1 ? { oggetto, categoria, tetto: '+' + v, gruppi: listaParti(categoria, v) }
+          : { oggetto, categoria, tetto: '—', gruppi: [], nonSintonizzato: true };
+        const sint = opz.sintonia || {};
+        const coppia = (chiave, ogg, nomi, titolo) => {          // ogg: [{oggetto, categoria}]
+          if (ecc) return ogg.map(o => voce(o.oggetto, o.categoria, T));
+          if (ogg.length < 2) return ogg.map(o => voce(o.oggetto, o.categoria, T));
+          const dist = distribuzione(L, nomi, sint[chiave]);
+          out.sintonia.push({ chiave, titolo, etichetta: dist.etichetta });
+          return ogg.map((o, i) => voce(o.oggetto, o.categoria, i < 2 ? dist.valori[i] : 0));
+        };
+        const difesa = [];
+        if (usaArmatura) difesa.push({ oggetto: opz.marzialista ? 'Bracciali dell\'armatura' : 'Armatura', categoria: 'Armatura' });
+        if (opz.scudo && opz.scudo.usa) difesa.push({ oggetto: 'Scudo', categoria: 'Scudo' });
+        const nomiDifesa = difesa.map(o => o.oggetto);
+        out.parti.push(...coppia('difesa', difesa, nomiDifesa, 'Armatura e scudo'));
+        altreArmature.forEach((a, i) => out.parti.push(voce('Armatura ' + (i + 2), 'Armatura', T)));
+        altriScudi.forEach((a, i) => out.parti.push(voce('Scudo ' + (i + 2), 'Scudo', T)));
+        const armi = (opz.armi || []).map((a, i) => ({ oggetto: 'Arma ' + (i + 1), categoria: a.distanza ? 'Arma a distanza' : 'Arma da mischia' }));
+        if (secondaArma) armi.push({ oggetto: 'Seconda arma (compensazione)', categoria: opz.secondaArmaDistanza ? 'Arma a distanza' : 'Arma da mischia' });
+        out.parti.push(...coppia('armi', armi, ['Arma 1', 'Arma 2'], 'Armi'));
       }
       // 5. pozioni
       const p = pozione(L); out.pozioni = [p, p];
@@ -486,11 +527,17 @@
     function totale(r) {
       let mo = 0, senza = 0;
       tesoriDi(r).forEach(t => { if (t.tipo === 'parte') return; if (t.oggetto.prezzo == null) senza++; else mo += t.oggetto.prezzo; });
-      if (r.modo === 'partenza') r.pozioni.forEach(p => { mo += p.prezzo; });
-      return { mo, senza };
+      let oro = 0;
+      if (r.modo === 'partenza') {
+        r.pozioni.forEach(p => { mo += p.prezzo; });
+        (r.pozioniExtra || []).forEach(p => { mo += num(p.quantita) * num(p.prezzo); });
+        oro = num(r.oro);
+      }
+      return { mo, senza, oro, complessivo: mo + oro };
     }
     const fmtNum = n => { const [i, dec] = String(Math.round(n * 100) / 100).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec ? ',' + dec : ''); };
     const fmt = n => n == null ? '—' : fmtNum(n) + ' mo';
+    const rigaPozione = p => { const q = num(p.quantita) || 1; return (q > 1 ? fmtNum(q) + ' × ' : '') + p.nome + ' · ' + fmt(q * num(p.prezzo)); };
     function rigaTesto(t) {
       if (t.tipo === 'parte') return '- G' + t.grado + ' · Parte ' + t.parte.categoria + ' ' + t.parte.valore + ': ' + t.parte.capacita;
       const o = t.oggetto;
@@ -505,16 +552,19 @@
       if (r.modo === 'grado') righe.push('Tesoro di grado ' + r.grado + ' × ' + r.quanti);
       if (r.modo === 'mercato') righe.push('Mercato: ' + r.tipo + ', livello ' + r.livello + (r.grado ? ', grado ' + r.grado : ''));
       if (r.modo === 'partenza') {
-        righe.push('Equipaggiamento di partenza, ' + r.livello + '° livello');
+        righe.push('Equipaggiamento di partenza, ' + r.livello + '° livello' + (r.eccezione ? ' (eccezione: sintonia piena)' : ''));
+        (r.sintonia || []).forEach(x => righe.push('Sintonia ' + x.titolo.toLowerCase() + ': ' + x.etichetta));
         r.combattimento.forEach(c => righe.push('- ' + c.voce + ': ' + c.candidati.join(' / ')));
       }
       tesoriDi(r).forEach(t => righe.push(rigaTesto(t)));
       if (r.modo === 'partenza') {
-        r.parti.forEach(p => righe.push('- Parti per ' + p.oggetto + ' (tetto ' + p.tetto + '): ' + p.gruppi.map(g => g.valore + ' ' + g.parti.map(x => x.capacita).join(', ')).join(' · ')));
+        r.parti.forEach(p => righe.push(p.nonSintonizzato ? '- ' + p.oggetto + ': non sintonizzata' : '- Parti per ' + p.oggetto + ' (tetto ' + p.tetto + '): ' + p.gruppi.map(g => g.valore + ' ' + g.parti.map(x => x.capacita).join(', ')).join(' · ')));
         r.pozioni.forEach(p => righe.push('- ' + p.nome + ' · ' + fmt(p.prezzo)));
+        (r.pozioniExtra || []).filter(p => p.nome).forEach(p => righe.push('- ' + rigaPozione(p)));
       }
       const tt = totale(r);
-      righe.push('Totale: ' + fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : ''));
+      if (tt.oro) righe.push('Totale oggetti: ' + fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : ''), 'Oro: ' + fmt(tt.oro), 'Totale complessivo: ' + fmt(tt.complessivo));
+      else righe.push('Totale: ' + fmt(tt.mo) + (tt.senza ? ' + ' + tt.senza + ' senza prezzo' : '') + (r.modo === 'partenza' ? '\nOro: a cura del DM' : ''));
       return righe.join('\n');
     }
 
@@ -524,7 +574,7 @@
       risolvi, oggettoVario, parte, capacitaCasuale, valoreParte, composizione, ritrovamento,
       tesoroPerLivello, tesoroPerGrado, ritiraTesoro, colonnaLivello,
       pergamene, pergamenaSingola, ritiraIncantesimo, cambiaClasse, aggiornaPrezzoPergamene, sommaPergamene,
-      partenza, ritiraParte, tetto, pozione, candidatiArma, tabellaClasse,
+      partenza, ritiraParte, tetto, pozione, candidatiArma, tabellaClasse, distribuzioni, distribuzione, POZIONI_RAPIDE, rigaPozione, num,
       mercato, infoInsediamento, gradoMercato, totale, testo, fmt, fmtNum, eSpeciale, leggiTira
     };
   }

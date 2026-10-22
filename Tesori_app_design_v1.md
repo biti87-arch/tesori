@@ -13,6 +13,7 @@ L'app non cambia il manuale: le correzioni per la v2.7.1 sono nella sezione E e 
 | 2. Dati (`tesori_db_v1.1.json`, `incantesimi.json`), motore, pagina HTML (artifact da provare), test automatici | ✅ provata e confermata da Massy (08/10/2026); test tutti superati |
 | 3. Versioni native: Capacitor (Android), Electron (Windows), workflow delle Releases | ✅ release `v1.0.1` (APK) e `win-1.0.1`; provate da Massy, PDF compresi (08/10/2026) |
 | 4. Chiusura: `claude/stato_lavori.md`, sezione K del design doc del database, zip dei sorgenti in chat | ✅ (08/10/2026) |
+| 5. Partenza: sintonia divisa, eccezione a sintonia piena, oro e pozioni manuali (sezione H) | ✅ decisioni confermate (22/10/2026); da provare nell'app |
 
 ## A. SCHERMATE ✅
 
@@ -217,3 +218,28 @@ Decisioni in `Tesori_v2.7.1_correzioni_design_v1.md` (D1–D21, sezione «Da all
 | Liste degli incantesimi | lette dal Vol. 2 2.5.9 con le colonne mappate tramite gridSpan (D18): corretto lo sfasamento del Fattucchiere (3°, 5°, 6°); Convocatore 6° senza Teletrasporto (D19); Arcanista e Oracolo identici a Stregone e Sacerdote, restano alias |
 | Segnalazioni K | tutte applicate: tolte dalle righe, l'elenco resta con lo stato |
 | Test | `test_motore.js`, prova 8: righe per grado, pietre ioun, pozioni del G4, ordine delle Granate, Verga +2, CD, liste |
+
+## H. PARTENZA: SINTONIA DIVISA, ECCEZIONE, ORO E POZIONI ✅ (22/10/2026, richiesta di Massy)
+
+Prima ogni oggetto riceveva le parti al tetto pieno del livello, anche con due armi o con armatura e scudo. Ora si segue la tabella della Sintonia (Libro dell'Arsenale) per ciascuna coppia: le due armi, oppure armatura (o Bracciali del marzialista) e scudo.
+
+| Liv. | Tutta su uno | Divisa |
+|---|---|---|
+| 4–7 | +1 | — |
+| 8 | +1 | +1 / +1 |
+| 9–11 | +2 | +1 / +1 |
+| 12–14 | +3 | +2 / +2 |
+| 15–16 | +4 | +3 / +3 |
+| 17–19 | +5 | +4 / +3 |
+| 20 | +5 | +5 / +4 |
+
+| Punto | Decisione |
+|---|---|
+| H1. Menu «Sintonia» | Compare per ogni coppia con due oggetti e mostra solo le distribuzioni lecite al livello, per esteso (es. al 17°: «Arma 1 +4 · Arma 2 +3», «Arma 1 +3 · Arma 2 +4», «Tutta su Arma 1 (+5)», «Tutta su Arma 2 (+5)»). Predefinita: divisa, la più alta al primo oggetto. Con un solo oggetto nella coppia: tetto pieno. L'oggetto a 0 non riceve parti ed esce come «non sintonizzata». Le parti si tirano dal tetto del singolo oggetto in giù (2/4/6…) |
+| H2. Compensazione «parti per una seconda arma» | Conta come seconda arma e segue lo stesso menu (predefinita divisa: al 12° la prima arma passa da +3 a +2) |
+| H3. Eccezione «sintonia piena» | Interruttore spento di default. Acceso: ogni oggetto ha il tetto pieno, i menu spariscono, si aggiungono armature (con la categoria) e scudi (con i tipi) e fino a 6 armi. Risultato, PDF e testo copiato portano «Eccezione: sintonia piena». Senza eccezione, le armature e gli scudi in più non contano e la Sintonia copre solo le prime due armi |
+| H4. Oro e pozioni manuali | Nella sezione «Pozioni e oro» del risultato, modificabili dopo la generazione: oro in mo (vuoto = «a cura del DM»); pozioni aggiunte con nome, quantità e prezzo unitario, da un elenco rapido (Cura ferite leggere 100, moderate 400, gravi 900, Ristorare inferiore 400, Rimuovi malattia 1.350, Protezione dal male 100) o libere. Le due pozioni automatiche restano. Rigenerando, oro e pozioni aggiunte passano al nuovo risultato |
+| H5. Totali | Con l'oro: «Totale oggetti», «Oro», «Totale complessivo» (app, PDF, testo copiato) |
+| H6. Prezzi delle pozioni | Invariati per decisione di Massy: Cura ferite gravi 900 mo nella partenza, 1.350 mo nella riga G4 #24 del database |
+| H7. Test | `test_motore.js`, prova 6b: tetti per livello 4–20, distribuzioni concentrate e invertite, compensazione, eccezione con armature e scudi in più, totali con oro e pozioni |
+
