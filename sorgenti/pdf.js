@@ -1,4 +1,4 @@
-/* PDF dei risultati (Tesoro, Partenza, Mercato) — Tesori_app_design_v1.md, sezione F.
+/* PDF dei risultati (Tesoro, Partenza, Mercato) — Tesori_app_design_v2.md, sezione F.
    A4, margini 20/15 mm; titoli Gelasio grassetto #C45911 (metrica di Georgia), testo Tinos (metrica di Times New Roman)
    giustificato; tabelle della Collana; condizioni di stato in rosso #C00000.
    Uso: PdfTesori.crea(m, res, { jsPDF, font, extra }) → documento jsPDF. */

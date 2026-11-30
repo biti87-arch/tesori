@@ -1,4 +1,4 @@
-/* Motore di tiro dell'app dei Tesori (Tesori_app_design_v1.md, sezioni B e C).
+/* Motore di tiro dell'app dei Tesori (Tesori_app_design_v2.md, sezioni B e C).
    Funzioni pure: tutti i dadi passano da `rng(n)` → intero 1..n, sostituibile nei test.
    I risultati sono oggetti JSON semplici (si salvano nello storico così come sono). */
 (function (root) {

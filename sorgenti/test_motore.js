@@ -1,4 +1,4 @@
-/* Test automatici del motore (Tesori_app_design_v1.md, sezione D).
+/* Test automatici del motore (Tesori_app_design_v2.md, sezione D).
    Uso: node sorgenti/test_motore.js */
 'use strict';
 const path = require('path');
@@ -215,16 +215,38 @@ prova('8. Database v1.2: righe e voci della v2.7.1', () => {
   assert(r('4', 24).nome_italiano === 'Pozione di Cura ferite gravi' && r('4', 32).nome_italiano === 'Pozione di Rimuovi malattia' && r('4', 24).prezzo === 1350, 'pozioni G4');
   const gran = S.alchemiche.filter(a => a.tabella === 'Granate').sort((a, b) => a.n - b.n).map(a => a.oggetto);
   assert(gran.length === 18 && gran[10] === 'Granata chiodata' && gran[14] === 'Granata a miccia', 'ordine Granate');
-  assert(S.verghe_metamagiche.filter(v => v.verga === '+2').map(v => v.tiro).join() === Array.from({ length: 17 }, (_, i) => i + 1).join(), 'Verga +2 1–17');
+  assert(S.verghe_metamagiche.filter(v => v.verga === '+2').map(v => v.tiro).join() === Array.from({ length: 18 }, (_, i) => i + 1).join(), 'Verga +2 1–18');
   assert(S.alchemiche.every(a => !/stimata/.test(a.cd_ore || '')), 'CD stimate');
   assert(S.alchemiche.find(a => a.oggetto === 'Siero anti malattia').cd_ore === '16 / 18', 'Siero anti malattia');
   assert(!/Linguistica/.test(JSON.stringify(S.pietre_ioun)) && !/PF negativi/.test(JSON.stringify(S.pietre_ioun)), 'pietre ioun D9/D10');
   assert(!m.liste.Convocatore['6'].some(x => /Teletrasporto/.test(x)), 'Convocatore 6° senza Teletrasporto');
-  assert(m.liste.Fattucchiere['3'].length === 76 && m.liste.Fattucchiere['5'].length === 43 && m.liste.Fattucchiere['6'].length === 40, 'Fattucchiere 3°/5°/6°');
+  assert(m.liste.Fattucchiere['3'].length === 77 && m.liste.Fattucchiere['5'].length === 43 && m.liste.Fattucchiere['6'].length === 41, 'Fattucchiere 3°/5°/6° (Vol. 4 2.4.5)');
   const G1 = r('1', 123); let ok = true;
   for (let i = 0; i < 200; i++) { const x = m.risolvi(G1); if (!/^Granata a pallini|^Granata a miccia/.test(x.nome)) ok = false; }
   assert(ok, 'G1 #123 fuori dalle granate di grado 1');
   return '2.667 righe, ' + gran.length + ' granate, ' + Object.keys(m.liste).length + ' liste';
+});
+
+// 9. Vol. 5 3.0, Vol. 4 2.4.5 e Vol. 3 2.6 (design v2, §I)
+prova('9. Talenti del Vol. 5, liste del Vol. 4, armi del Vol. 3 2.6', () => {
+  const VM = S.verghe_metamagiche, n = g => VM.filter(v => v.verga === g).length;
+  assert(n('+1') === 22 && n('+2') === 18 && n('+3') === 3, 'verghe 22/18/3');
+  ['+1', '+2', '+3'].forEach(g => assert(VM.filter(v => v.verga === g).map(v => v.tiro).sort((a, b) => a - b).join() === Array.from({ length: n(g) }, (_, i) => i + 1).join(), 'tiri ' + g));
+  const t = VM.map(v => v.talento);
+  ['Incantesimi disastrosi', 'Incantesimi induttivi', 'Incantesimi ombratili'].forEach(x => assert(t.includes(x), x));
+  assert(!t.some(x => /apocalittici|senza mente|umbrali|cripta/.test(x)), 'nomi vecchi delle verghe');
+  const c = VM.find(v => v.talento === 'Incantesimi consacrati');
+  assert(c.verga === '+2' && c.prezzo_minore === 9000, 'Incantesimi consacrati +2');
+  const tutto = JSON.stringify(DB);
+  assert(!/Robustezza|Vigilanza|Fortuna adattabile|Rapidità \(come/.test(tutto), 'talenti delle pietre ioun e del Simbolo di fortuna');
+  ['Kukri', 'Falcione'].forEach(x => assert(S.armi_armature_vol3.some(a => a.nome === x && a.categoria.startsWith('Arma da guerra')), x));
+  assert(/^Vol\. 4 - Libro degli incantesimi 2\.4\.5/.test(INC.fonte) && !INC.avvisi.length, 'fonte e avvisi delle liste');
+  assert(!/[◆*]/.test(JSON.stringify(INC.classi)), 'segni nei nomi');
+  assert(m.liste.Druido['9'].length === 14 && m.liste.Bardo['2'].includes('Inganno sensoriale'), 'liste del Vol. 4');
+  let k = 0;
+  for (let i = 0; i < 2000; i++) { const x = m.risolvi(DB.oggetti.find(o => o.rimando_rif && o.rimando_rif.foglio === 'verghe_metamagiche' && o.rimando_rif.verga === '+2')); if (/consacrati/.test(x.nome)) k++; }
+  assert(k > 0, 'verga consacrati tirata nel gruppo +2');
+  return '43 verghe, ' + S.armi_armature_vol3.length + ' armi e armature';
 });
 
 // 2. nessun tiro fuori intervallo (in fondo: conta tutti i lanci dei test)

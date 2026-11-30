@@ -1,4 +1,4 @@
-"""Database v1 → v1.1 per l'app (Tesori_app_design_v1.md, B2 e C2).
+"""Database v1 → v1.1 per l'app (Tesori_app_design_v2.md, B2 e C2).
 Uso: python3 sorgenti/aggiorna_db_pergamene.py
 - Le 14 righe «Pergamena di livello N (classe)» diventano rimandi «Pergamene di grado N (classe)».
 - In coda ai gradi 1–5 e 7–20 si aggiungono righe «Pergamene di grado N» fino a coprire il 4% dell'intervallo.

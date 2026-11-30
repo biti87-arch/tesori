@@ -1,4 +1,6 @@
-# App dei Tesori — Design doc v1
+# App dei Tesori — Design doc v2
+
+v2 (30/11/2026): sezione I (talenti del Vol. 5 3.0, liste del Vol. 4 2.4.5, armi del Vol. 3 2.6, tema scuro); le sezioni B2, D e G rimandano a I dove le fonti sono cambiate.
 
 Base: `tesori_db_v1.json` (database unico del Manuale dei Tesori v2.7, fase 4), `Tesori_database_design_v2.md` (fa fede su colonne, fonti e decisioni del database), `Tesori_v2.7_tabelle_design_v1.md`, `0_Incantesimi.docx` (liste degli incantesimi per classe dal Vol. 2, fornite da Massy il 05/10/2026), golarion.altervista.org/wiki/Pergamene (colonna dello Stregone).
 Modello di architettura: app `biti87-arch/inventore`.
@@ -14,6 +16,7 @@ L'app non cambia il manuale: le correzioni per la v2.7.1 sono nella sezione E e 
 | 3. Versioni native: Capacitor (Android), Electron (Windows), workflow delle Releases | ✅ release `v1.0.1` (APK) e `win-1.0.1`; provate da Massy, PDF compresi (08/10/2026) |
 | 4. Chiusura: `claude/stato_lavori.md`, sezione K del design doc del database, zip dei sorgenti in chat | ✅ (08/10/2026) |
 | 5. Partenza: sintonia divisa, eccezione a sintonia piena, oro e pozioni manuali (sezione H) | ✅ decisioni confermate (22/10/2026); da provare nell'app |
+| 6. Vol. 5 3.0, Vol. 4 2.4.5, Vol. 3 2.6, tema scuro (sezione I, database v1.2.1) | ✅ decisioni confermate da Massy (30/11/2026); APK e Windows da provare |
 
 ## A. SCHERMATE ✅
 
@@ -48,7 +51,7 @@ Telefono prima di tutto. Cinque schede nella barra in basso.
 
 ### B2. Pergamene
 
-**Liste:** `0_Incantesimi.docx` (dal Vol. 2, fa fede). 13 liste, 4.580 incantesimi: Bardo 0–6, Convocatore 0–6, Druido 0–9, Fattucchiere 0–9, Guardia Nera 1–4, Inquisitore 0–6, Magus 0–6, Necrarca 0–9, Paladino 1–4, Ranger 1–4, Sacerdote 0–9, Stregone 0–9, Sigillatore 0–6. **Arcanista** usa la lista dello Stregone, **Oracolo** quella del Sacerdote (15 classi nel selettore). Dell'incantesimo si mostrano solo nome (asterisco compreso) e CD.
+**Liste:** dal 30/11/2026 il Cap. 2 del Vol. 4 2.4.5 (sezione I); in origine `0_Incantesimi.docx` (dal Vol. 2). 13 liste, 4.580 incantesimi: Bardo 0–6, Convocatore 0–6, Druido 0–9, Fattucchiere 0–9, Guardia Nera 1–4, Inquisitore 0–6, Magus 0–6, Necrarca 0–9, Paladino 1–4, Ranger 1–4, Sacerdote 0–9, Stregone 0–9, Sigillatore 0–6. **Arcanista** usa la lista dello Stregone, **Oracolo** quella del Sacerdote (15 classi nel selettore). Dell'incantesimo si mostrano solo nome (asterisco compreso) e CD.
 
 **Prezzo e CD** (pagina Pergamene di golarion, solo colonna dello Stregone; prezzo = 25 × livello × LI). CD = 10 + livello + modificatore minimo per lanciare (punteggio 10 + livello) + 1 (regola del Cap. 2 sulle CD degli oggetti ritrovati: la CD non è indicata nel manuale), con la dicitura «se l'incantesimo concede un TS».
 
@@ -168,7 +171,7 @@ Tipo di insediamento → numero di oggetti, speciali e offset; grado = PL − of
 |---|---|
 | `sorgenti/tesori_db_v1.json` | database della fase 4 (invariato) |
 | `sorgenti/aggiorna_db_pergamene.py` → `sorgenti/tesori_db_v1.1.json` | B2: 14 righe a rimando, 107 righe nuove in coda |
-| `sorgenti/docx/0_Incantesimi.docx` + `sorgenti/parse_incantesimi.py` → `sorgenti/incantesimi.json` | 13 liste |
+| `sorgenti/docx/Vol. 4 - Libro degli incantesimi 2.4.5.docx` + `sorgenti/parse_incantesimi.py` → `sorgenti/incantesimi.json` | 13 liste + 2 alias (Cap. 2 del Vol. 4, sezione I) |
 | `sorgenti/motore.js` | algoritmi, funzioni pure con dado sostituibile |
 | `sorgenti/template.html` + `sorgenti/build.py` → `www/index.html` | interfaccia; dati e motore incorporati; funziona offline |
 | `sorgenti/test_motore.js` | test con Node |
@@ -211,7 +214,7 @@ Decisioni in `Tesori_v2.7.1_correzioni_design_v1.md` (D1–D21, sezione «Da all
 
 | Punto | Nel database v1.2 / nell'app |
 |---|---|
-| Fonti | `sorgenti/docx/`: Manuale dei Tesori v2.7.1, Vol. 2 2.5.9, Vol. 3 2.5.5; `aggiorna_db_v12.py` (v1.1 → v1.2), `verifica_v12.py` (controllo riga per riga contro il manuale) |
+| Fonti | `sorgenti/docx/`: Manuale dei Tesori v2.7.1, Vol. 2 2.5.9, Vol. 3 2.5.5 (dal 30/11/2026: Vol. 3 2.6 e Vol. 4 2.4.5, sezione I); `aggiorna_db_v12.py` (v1.1 → v1.2), `verifica_v12.py` (controllo riga per riga contro il manuale) |
 | Righe dei gradi | 2.667, nome in tabella uguale al manuale; G½ #94 e G1 #127 pietre ioun (pergamene del G1 128–133); G4 #24/#32 Pozione di Cura ferite gravi / di Rimuovi malattia (LI 9, 1.350 mo); note D7 e G4 #64; K5 |
 | Pergamene | classe sempre casuale anche nelle 14 righe che ne indicavano una (il pulsante per cambiare classe resta) |
 | Sotto-tabelle | Granate 1–18 nell'ordine del manuale (miccia #15); voci brevi del manuale; testi e CD / ore del Vol. 3 2.5.5 (niente più «stimata»); Siero anti malattia 16 / 18 (D13); Oro nodulo e Tormalina sfera (D9, D10) |
@@ -242,4 +245,19 @@ Prima ogni oggetto riceveva le parti al tetto pieno del livello, anche con due a
 | H5. Totali | Con l'oro: «Totale oggetti», «Oro», «Totale complessivo» (app, PDF, testo copiato) |
 | H6. Prezzi delle pozioni | Invariati per decisione di Massy: Cura ferite gravi 900 mo nella partenza, 1.350 mo nella riga G4 #24 del database |
 | H7. Test | `test_motore.js`, prova 6b: tetti per livello 4–20, distribuzioni concentrate e invertite, compensazione, eccezione con armature e scudi in più, totali con oro e pozioni |
+
+## I. VOL. 5 3.0, VOL. 4 2.4.5 E VOL. 3 2.6 ✅ (30/11/2026, decisioni di Massy; database v1.2.1)
+
+Fase 5 del grande aggiornamento dei talenti (`Vol5_Talenti_design_v8.md`). Confronto completo in `Confronto_Tesori_Vol5.tsv` (Collana/Output/App_Tesori_Vol5/).
+
+| Punto | Decisione |
+|---|---|
+| I1. Talenti | L'app non ha un elenco di talenti suo: i nomi stanno nei testi del Manuale dei Tesori v2.7.1 (75 nomi; nessun requisito di creazione, niente metamagia su pergamene e bacchette). Gli errori del manuale si correggono in `CORREZIONI` in fondo ad `aggiorna_db_v12.py`, da togliere quando il manuale li corregge |
+| I2. Verghe metamagiche | Incantesimi apocalittici → **disastrosi**, senza mente → **induttivi**, umbrali → **ombratili** (nomi del Vol. 5); **Incantesimi della cripta** (Crypt Spell, non nel Vol. 5) tolta; **Incantesimi consacrati** (+2 nel Vol. 5) passa al gruppo +2 con i suoi prezzi. Gruppi 22 / 18 / 3, tiro uniforme e numerato in ordine alfabetico |
+| I3. Pietre ioun e oggetti | Turchese sfera: «Rapidità (come il talento)» → **Agile** (Fleet); Scarlatto e verde cabochon e pietre incrinate: «Robustezza» → **Resistenza fisica** (Endurance); Blu scuro romboide (pietra e riga del G12): «Vigilanza» → **Allerta** (Alertness); Simbolo di fortuna: tolto «o il talento Fortuna adattabile» (tratto razziale, non talento) |
+| I4. Liste degli incantesimi | Lette dal **Cap. 2 del Vol. 4 2.4.5** (le liste di classe fanno fede sul Vol. 4): identiche a quelle del Vol. 2 2.5.21; rispetto al Vol. 2 2.5.9, 120 voci nuove e 33 tolte o rinominate (Druido +60). Il segno ◆ (incantesimo modificato) si toglie dal nome; niente più asterischi. Arcanista e Oracolo restano alias di Stregone e Sacerdote (il parser si ferma se nel Vol. 4 divergono) |
+| I5. Vol. 3 2.6 | Alchemiche identiche alla 2.5.5. Armi nuove **Kukri** (arma da guerra, mischia leggera) e **Falcione** (arma da guerra, mischia a due mani), lette dalle tabelle «Armi semplici» e «Armi da guerra» con prezzo controllato per le altre; le armi da fuoco restano fuori (scelta della fase 4) |
+| I6. Manuale dei Tesori | Le correzioni I2–I3 vanno riportate nella prossima versione del manuale (punto aperto nello stato dei lavori) |
+| I8. Tema scuro | Richiesta di Massy (30/11/2026), come in Compagni: card «Aspetto» in fondo alla scheda Storico con «Tema»: Automatico (come il dispositivo, predefinito) / Chiaro / Scuro; scelta in `localStorage` con chiave a parte `tesori-tema` (fuori dallo stato `tesori_app_v1`); i colori scuri erano già nel CSS. Intestazioni delle tabelle con `--t-ink`. Il PDF resta chiaro |
+| I7. Test | `test_motore.js`, prova 9 (verghe, nomi, pietre ioun, Kukri e Falcione, fonte e segni delle liste, verga consacrati nel gruppo +2); prova 8 aggiornata (verghe +2 1–18, Fattucchiere 77/43/41) |
 

@@ -116,7 +116,7 @@ details[open] summary::after{content:"▾"}
 .hit .p{font:500 .8rem var(--f-mono);color:var(--muted);white-space:nowrap}
 .tw{overflow-x:auto;border:1px solid var(--t-line);border-radius:6px}
 table.col{width:100%;border-collapse:collapse;font-size:.8rem;color:var(--t-ink)}
-table.col th{background:var(--t-head);color:#1E1C19;font-weight:700;text-align:left;padding:5px 6px;border:1px solid var(--t-line)}
+table.col th{background:var(--t-head);color:var(--t-ink);font-weight:700;text-align:left;padding:5px 6px;border:1px solid var(--t-line)}
 table.col td{padding:5px 6px;border:1px solid var(--t-line);vertical-align:top}
 table.col td:last-child,table.col td.lungo{min-width:180px}
 table.col tr:nth-child(odd) td{background:var(--t-a)}
@@ -136,7 +136,7 @@ table.col td.r{text-align:right;font-family:var(--f-mono);white-space:nowrap}
 <div class="wrap">
 <header class="top">
   <h1>Tesori della Collana</h1>
-  <div class="hsub" id="hdrSub">Manuale dei Tesori v2.7.1 · database v1.2</div>
+  <div class="hsub" id="hdrSub">Manuale dei Tesori v2.7.1 · database v1.2.1</div>
 </header>
 <main id="main"></main>
 </div>
@@ -194,6 +194,16 @@ let G = {
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) G = Object.assign(G, s, { consulta: Object.assign(G.consulta, s.consulta || {}) }); } catch (e) { /* senza archivio */ }
 G.partenza = Object.assign({ sintonia: { armi: 'divisa', difesa: 'divisa' }, eccezione: false, altreArmature: [], altriScudi: [] }, G.partenza);
 function salvaStato() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* archivio pieno o non disponibile */ } }
+
+/* ---------- tema (Automatico / Chiaro / Scuro, design v2 §I8) ---------- */
+const KEY_TEMA = 'tesori-tema';
+function tema() { try { return localStorage.getItem(KEY_TEMA) || ''; } catch (e) { return ''; } }
+function applicaTema(t) { if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
+if (tema()) applicaTema(tema());
+function cartaTema() {
+  return '<div class="card"><h2>Aspetto</h2><label class="field"><span class="label">Tema</span><select id="f-tema">' +
+    [['', 'Automatico (come il dispositivo)'], ['light', 'Chiaro'], ['dark', 'Scuro']].map(([v, n]) => '<option value="' + v + '"' + (tema() === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>';
+}
 
 /* ---------- schede ---------- */
 const ICONE = {
@@ -510,12 +520,12 @@ function sintesi(h) {
 }
 function vistaStorico() {
   let h = '<section class="panel">';
-  if (!G.storico.length) return h + '<div class="vuoto">Nessun risultato salvato. Usa «Salva» sotto un tesoro, un equipaggiamento o un mercato.</div></section>';
+  if (!G.storico.length) return h + '<div class="vuoto">Nessun risultato salvato. Usa «Salva» sotto un tesoro, un equipaggiamento o un mercato.</div>' + cartaTema() + '</section>';
   h += G.storico.map((s, i) => '<div class="hist"><div style="min-width:0"><input data-hist="' + i + '" value="' + esc(s.etichetta) + '" aria-label="Etichetta">' +
     '<div class="note">' + esc(sintesi(s)) + ' · ' + fmt(m.totale(s.res).mo) + ' · ' + new Date(s.data).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) + '</div></div>' +
     '<div class="row"><button class="btn sm" data-act="hapri" data-i="' + i + '">Apri</button><button class="btn sm danger" data-act="hdel" data-i="' + i + '">✕</button></div></div>').join('') +
     '<button class="btn danger" data-act="hclr">' + (confermaSvuota ? 'Tocca di nuovo per svuotare' : 'Svuota lo storico') + '</button>';
-  return h + '</section>';
+  return h + cartaTema() + '</section>';
 }
 
 /* ---------- scheda dell'oggetto ---------- */
@@ -705,6 +715,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.id === 'f-tema') { try { localStorage.setItem(KEY_TEMA, t.value); } catch (e) { /* senza archivio */ } applicaTema(t.value); return; }
   if (t.dataset.act === 'cc') {
     const res = G.ultimo[t.dataset.k], R = get(res, t.dataset.p);
     m.cambiaClasse(R.pergamene, t.value); m.aggiornaPrezzoPergamene(R);

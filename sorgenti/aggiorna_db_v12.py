@@ -1,14 +1,16 @@
-"""Database v1.1 → v1.2: allineamento al Manuale dei Tesori v2.7.1 e al Vol. 3 2.5.5
+"""Database v1.1 → v1.2: allineamento al Manuale dei Tesori v2.7.1 e al Vol. 3 (dal 30/11/2026 il 2.6, prima il 2.5.5: dati alchemici identici)
 (Tesori_v2.7.1_correzioni_design_v1.md, sezione «Da allineare nell'app»).
 Uso: python3 sorgenti/aggiorna_db_v12.py
-Legge: tesori_db_v1.1.json, docx/Manuale_dei_Tesori_v2.7.1.docx, docx/Vol. 3 - Miscellanea 2.5.5.docx
+Legge: tesori_db_v1.1.json, docx/Manuale_dei_Tesori_v2.7.1.docx, docx/Vol. 3 - Miscellanea 2.6.docx
 Scrive: tesori_db_v1.2.json (stampa solo conteggi ed errori).
 - Righe dei gradi: nome in tabella = testo del manuale v2.7.1 (2.667 righe); G½ #94 e G1 #127 pietre ioun (pergamene del G1 → 128–133);
   G4 #24/#32 pozioni di 3° (D3); pergamene sempre a classe casuale (B2); note D7, G4 #64 (A3); K5; G½ #22 testo del Vol. 3.
-- Sotto-tabelle: alchemiche nell'ordine e con le voci brevi del manuale (Granate 1–18), testi e CD / ore del Vol. 3 2.5.5
+- Sotto-tabelle: alchemiche nell'ordine e con le voci brevi del manuale (Granate 1–18), testi e CD / ore del Vol. 3
   (via «(stimata)»); pietre ioun Oro nodulo e Tormalina sfera (D9, D10); nota delle pergamene.
 - Regole: testi del Cap. 1, 2 e 4 cambiati nella v2.7.1 (K6, K9, K10/D8, D11, A8, sezione Pergamene).
-- Segnalazioni K: tutte applicate nella v2.7.1 → stato nell'elenco, tolte dalle righe."""
+- Segnalazioni K: tutte applicate nella v2.7.1 → stato nell'elenco, tolte dalle righe.
+- Dal 30/11/2026 (database v1.2.1, Tesori_app_design_v2.md §I): armi nuove del Vol. 3 2.6 (Kukri, Falcione) e CORREZIONI in fondo
+  (nomi dei talenti secondo il Vol. 5 3.0: errori del Manuale dei Tesori v2.7.1, da togliere quando il manuale li corregge)."""
 import json, os, re, sys, zipfile
 from lxml import etree
 
@@ -55,9 +57,10 @@ for i, e in enumerate(B[:-1]):
         SOTTO.setdefault(t, righe(B[j]))
 assert sum(len(v) for v in GR.values()) == 2667
 
-# ---------- Vol. 3 2.5.5 ----------
+# ---------- Vol. 3 (2.6) ----------
 V3 = {}
-for t in corpo(P('docx', 'Vol. 3 - Miscellanea 2.5.5.docx')).iter(W + 'tbl'):
+V3DOCX = P('docx', 'Vol. 3 - Miscellanea 2.6.docx')
+for t in corpo(V3DOCX).iter(W + 'tbl'):
     rr = righe(t)
     if not rr or 'Descrizione' not in rr[0]:
         continue
@@ -168,7 +171,7 @@ for x in A:
     if N(x['effetto']) != d3:
         x['effetto'] = d3; cambiati += 1
     if 'aggiunta v2.7.1' in x['fonte']:
-        x['fonte_effetto'] = 'Vol. 3 2.5.5'
+        x['fonte_effetto'] = 'Vol. 3 2.6'
 A.sort(key=lambda x: (x['tabella'], x['n']))
 for x in A:
     assert '(stimata)' not in (x['cd_ore'] or ''), x['oggetto']
@@ -197,7 +200,7 @@ for p in S['pietre_ioun']:
         p['effetto'] = r[-1]; k += 1
 assert k == 3, k
 S['pergamene']['nota'] = ('N = metà del grado per difetto + 1 (massimo 9°); livelli sotto il 1° → 1°; al grado ½ al massimo 2 pergamene. '
-                          'Classe sempre casuale fra le liste del Vol. 2 che hanno il livello N (Arcanista → Stregone, Oracolo → Sacerdote).')
+                          'Classe sempre casuale fra le liste del Vol. 4 (Cap. 2) che hanno il livello N (Arcanista → Stregone, Oracolo → Sacerdote).')
 
 # ========== REGOLE ==========
 def testo_man(inizio):
@@ -228,9 +231,86 @@ RG['equipaggiamento_partenza'] = [x['testo'] for x in TR if x['capitolo'].starts
 RG['composizione'] = {'righe': RG.pop('composizione_app')['righe'],
                       'testo': [x['testo'] for x in TR if x['sezione'] == 'Composizione del tesoro']}
 
-db['versione'] = 'Tesori database v1.2 (Manuale dei Tesori v2.7.1, Vol. 2 2.5.9, Vol. 3 2.5.5)'
+
+# ========== ARMI NUOVE DEL VOL. 3 2.6 (30/11/2026) ==========
+# Le armi vengono dal database della fase 4: si aggiungono quelle delle tabelle «Armi semplici» e «Armi da guerra» del Vol. 3
+# che mancano (le armi da fuoco restano fuori, come nella fase 4); per quelle presenti si controlla il prezzo.
+AR = S['armi_armature_vol3']
+nomi_ar = {a['nome']: a for a in AR}
+aggiunte, ultimo = [], ''
+for el in corpo(V3DOCX):
+    if el.tag == W + 'p' and tx(el).strip():
+        ultimo = tx(el).strip()
+    if el.tag != W + 'tbl' or ultimo not in ('Armi semplici', 'Armi da guerra'):
+        continue
+    rr = [[tx(tc).strip() for tc in tr.findall(W + 'tc')] for tr in el.findall(W + 'tr')]
+    if rr[0][:3] != ['Arma', 'Costo', 'DanniTgl P']:
+        continue
+    gruppo = 'Arma semplice' if ultimo == 'Armi semplici' else 'Arma da guerra'
+    sotto = ''
+    for r in rr[1:]:
+        if len(r) == 1:
+            sotto = r[0]; continue
+        nome, costo_, dp, dm, gitt, crit, tipo, spec = r[:8]
+        prezzo = costo(costo_) if costo_ not in ('—', '-') else None
+        if nome in nomi_ar:
+            if nomi_ar[nome]['prezzo'] != prezzo:
+                err.append(f'prezzo diverso {nome}: db {nomi_ar[nome]["prezzo"]}, Vol. 3 {prezzo}')
+            continue
+        det = f'danni {dp}/{dm}, critico {crit}, tipo {tipo}' + (f', gittata {gitt}' if gitt not in ('—', '-') else '') + (f', {spec}' if spec not in ('—', '-') else '')
+        a = {'tipo': 'Arma', 'categoria': f'{gruppo} – {sotto}', 'nome': nome, 'prezzo': prezzo, 'dettagli': det}
+        stessa = [k for k, x in enumerate(AR) if x['categoria'] == a['categoria']]
+        assert stessa, a
+        dopo = [k for k in stessa if AR[k]['nome'] > nome]
+        AR.insert(dopo[0] if dopo else stessa[-1] + 1, a); aggiunte.append(nome)
+assert sorted(aggiunte) == ['Falcione', 'Kukri'], aggiunte
+
+# ========== CORREZIONI (Vol. 5 3.0, Massy 30/11/2026) ==========
+# Errori del Manuale dei Tesori v2.7.1 sui talenti: da togliere quando il manuale li corregge.
+CORREZIONI = [   # (testo nel manuale, testo corretto, numero di sostituzioni atteso)
+    ('Incantesimi apocalittici', 'Incantesimi disastrosi', 1),
+    ('Incantesimi senza mente', 'Incantesimi induttivi', 1),
+    ('Incantesimi umbrali', 'Incantesimi ombratili', 1),
+    ('Rapidità (come il talento)', 'Agile (come il talento)', 1),          # Turchese sfera: Fleet
+    ('Robustezza (talento)', 'Resistenza fisica (talento)', 2),           # Scarlatto e verde cabochon: Endurance
+    ('prova influenzata da Robustezza.', 'prova influenzata da Resistenza fisica.', 2),   # pietre incrinate (Endurance)
+    ('Vigilanza (talento)', 'Allerta (talento)', 2),                      # Blu scuro romboide (pietra e riga del G12): Alertness
+    (' o il talento Fortuna adattabile', '', 1),                          # tratto razziale, non talento
+]
+def sostituisci_testi(o, a, b):
+    if isinstance(o, dict):
+        n = 0
+        for k in o:
+            if isinstance(o[k], str) and a in o[k]:
+                n += o[k].count(a); o[k] = o[k].replace(a, b)
+            else:
+                n += sostituisci_testi(o[k], a, b)
+        return n
+    if isinstance(o, list):
+        return sum(sostituisci_testi(x, a, b) for x in o)
+    return 0
+for a, b, n in CORREZIONI:
+    k = sostituisci_testi({'o': O, 's': S}, a, b)
+    if k != n:
+        err.append(f'correzione «{a}»: {k} sostituzioni, attese {n}')
+# verghe: Incantesimi della cripta (Crypt Spell) non è nel Vol. 5 → tolta; Incantesimi consacrati (+2 nel Vol. 5) → gruppo +2
+VM = S['verghe_metamagiche']
+assert sum(v['talento'] == 'Incantesimi della cripta' for v in VM) == 1
+VM[:] = [v for v in VM if v['talento'] != 'Incantesimi della cripta']
+prezzi2 = next(v for v in VM if v['verga'] == '+2')
+for v in VM:
+    if v['talento'] == 'Incantesimi consacrati':
+        v.update(verga='+2', prezzo_minore=prezzi2['prezzo_minore'], prezzo_normale=prezzi2['prezzo_normale'],
+                 prezzo_superiore=prezzi2['prezzo_superiore'], tiro_manuale=None)
+VM.sort(key=lambda v: (v['verga'], v['talento']))
+for g in ('+1', '+2', '+3'):
+    for i, v in enumerate([v for v in VM if v['verga'] == g], 1):
+        v['tiro'] = i
+assert [sum(v['verga'] == g for v in VM) for g in ('+1', '+2', '+3')] == [22, 18, 3]
+
+db['versione'] = 'Tesori database v1.2.1 (Manuale dei Tesori v2.7.1, Vol. 3 2.6, Vol. 4 2.4.5, Vol. 5 3.0)'
 json.dump(db, open(P('tesori_db_v1.2.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-print(len(O), 'righe;', len(A), 'voci alchemiche,', cambiati, 'campi dal Vol. 3;', len(nuovi), 'paragrafi Pergamene')
+print(len(O), 'righe;', len(A), 'voci alchemiche,', cambiati, 'campi dal Vol. 3;', len(nuovi), 'paragrafi Pergamene;', len(aggiunte), 'armi nuove;', len(VM), 'verghe')
 for e in err:
     print('ERRORE:', e)
 sys.exit(1 if err else 0)
