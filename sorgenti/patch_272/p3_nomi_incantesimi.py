@@ -1,0 +1,30 @@
+# Sezione 3: nomi di incantesimi allineati al Vol. 4, livelli nei bastoni runici
+def run(e):
+    e.rep("Sopportare gli elementi, e Rallentare caduta si", "Contrastare elementi; inoltre Rallentare caduta si")  # anche refuso P737
+    e.rep("Sopportare gli elementi", "Contrastare elementi", n=2)
+    e.rep("Rallentare caduta sostituisce Caduta morbida.", "Rallentare caduta sostituisce Caduta_morbida.")  # nota Elmo della fenice: resta
+    e.rep("Caduta morbida", "Rallentare caduta", n=6)
+    e.rep("Caduta_morbida", "Caduta morbida")
+    e.rep("Forma ferina IV", "Forma animale III")
+    e.rep("Forma ferina", "Forma animale", n=10)
+    e.rep("Forma bestiale I", "Forma animale I")
+    e.rep("Camuffare se stesso", "Camuffare sé stesso", n=7)
+    e.rep("Alterare se stesso", "Alterare sé stesso", n=3)
+    e.rep("Charme su mostri", "Charme sui mostri", n=2)
+    e.rep("Nube assassina", "Nube mortale")
+    e.rep("Raggio rovente", "Raggio di fuoco", n=4)
+    e.rep("Fisico mostruoso I", "Forma mostruosa I")
+    e.rep("Corpo elementale III", "Forma elementale III")
+    e.rep("Parlare con i morti (2°)", "Parlare con i defunti (3°)", n=2)
+    e.rep("Parlare con i morti", "Parlare con i defunti", n=3)
+    e.rep("Fiotto acido", "Spruzzo acido")
+    e.rep("santificata come con Consacrare", "santificata come con Santificare")
+    e.rep("Movimenti da ragno", "Movimenti del ragno")
+    e.rep("Individuazione di animali e vegetali", "Individuazione di animali o vegetali")
+    e.rep("Ombra di un'evocazione", "Ombra di una evocazione")
+    # livelli
+    e.rep("Finale in soccorso (1°)", "Finale in soccorso (2°)")
+    e.rep("Ridurre persone di massa (3°)", "Ridurre persone di massa (4°)")
+    e.rep("Tentacoli neri (3°)", "Tentacoli neri (4°)")
+    e.rep("Scagliare maledizione (2°), Metamorfosi funesta (4°)", "Scagliare maledizione (3°), Metamorfosi funesta (5°)")
+    e.rep("Linguaggi (2°)", "Linguaggi (5°)", n=2)

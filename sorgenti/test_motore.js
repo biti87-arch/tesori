@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const M = require('./motore.js');
-const DB = require('./tesori_db_v1.2.json');
+const DB = require('./tesori_db_v1.3.json');
 const INC = require('./incantesimi.json');
 const S = DB.sottotabelle, RG = DB.regole;
 
@@ -206,8 +206,8 @@ prova('7. Pergamene: livelli 1–9, prezzo dello Stregone, classe con quel livel
 });
 
 // 8. allineamento al Manuale dei Tesori v2.7.1 (database v1.2)
-prova('8. Database v1.2: righe e voci della v2.7.1', () => {
-  const tot = { '½': 94, '1': 133, '2': 112, '3': 89, '4': 98, '5': 115, '6': 97, '7': 113, '8': 165, '9': 158, '10': 188, '11': 196, '12': 259, '13': 185, '14': 159, '15': 133, '16': 74, '17': 95, '18': 73, '19': 74, '20': 57 };
+prova('8. Database: righe e voci (v2.7.1, dal 21/12/2026 v2.7.2)', () => {
+  const tot = { '½': 94, '1': 133, '2': 112, '3': 89, '4': 98, '5': 115, '6': 97, '7': 113, '8': 165, '9': 158, '10': 189, '11': 196, '12': 259, '13': 187, '14': 159, '15': 133, '16': 74, '17': 95, '18': 73, '19': 74, '20': 57 };
   M.GRADI.forEach(g => assert(m.tabelle[g].length === tot[g], 'G' + g + ' ' + m.tabelle[g].length));
   const r = (g, n) => m.tabelle[g][n - 1];
   assert(r('½', 94).rimando_rif.foglio === 'pietre_ioun' && r('1', 127).rimando_rif.foglio === 'pietre_ioun', 'pietre ioun G½ #94 / G1 #127');
@@ -224,7 +224,19 @@ prova('8. Database v1.2: righe e voci della v2.7.1', () => {
   const G1 = r('1', 123); let ok = true;
   for (let i = 0; i < 200; i++) { const x = m.risolvi(G1); if (!/^Granata a pallini|^Granata a miccia/.test(x.nome)) ok = false; }
   assert(ok, 'G1 #123 fuori dalle granate di grado 1');
-  return '2.667 righe, ' + gran.length + ' granate, ' + Object.keys(m.liste).length + ' liste';
+  return '2.670 righe, ' + gran.length + ' granate, ' + Object.keys(m.liste).length + ' liste';
+});
+
+// 8b. Manuale dei Tesori v2.7.2 (Tesori_v2.7.2_correzioni_design_v1.md)
+prova('8b. Manuale dei Tesori v2.7.2: righe nuove, doppioni, nomi e testi', () => {
+  const r = (g, n) => m.tabelle[g][n - 1], T = JSON.stringify(DB);
+  assert(r('10', 189).nome_italiano === 'Oggetto di potenziamento' && r('13', 186).nome_italiano === 'Oggetto difensivo' && r('13', 187).nome_italiano === 'Oggetto di potenziamento', 'I1 righe nuove');
+  assert(r('8', 76).nome_italiano === 'Oggetto difensivo' && r('8', 77).nome_italiano === 'Oggetto di potenziamento' && r('17', 20).nome_italiano === 'Oggetto di potenziamento', 'I1/I15 doppioni');
+  assert(r('4', 6).nome_italiano === "Bandura dell'apprendista" && r('13', 27).nome_italiano === 'Boccale del brindisi' && r('14', 122).nome_italiano === 'Anello dello svanire', 'G1/G2/R3');
+  assert(r('1', 14).nome_italiano === 'Elisir dei pugni fiammeggianti', 'nomi inglesi tradotti');
+  ['Volo giornaliero', 'Occhi indagatori', 'Forma ferina', 'Sopportare gli elementi', 'Beholder', 'Fochlucan', 'Gruumsh', 'CMD contro'].forEach(x => assert(!T.includes(x), 'resta ' + x));
+  assert(S.gioielli.find(x => x.pietra === 'Agata').prezzo === 45 && S.gioielli.find(x => x.pietra === 'Rubino').cd_ore === '22 / 30', 'I3/I16 gioielli');
+  return '2.670 righe';
 });
 
 // 9. Vol. 5 3.0, Vol. 4 2.4.5 e Vol. 3 2.6 (design v2, §I)

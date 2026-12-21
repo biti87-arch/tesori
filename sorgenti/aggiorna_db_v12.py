@@ -265,7 +265,7 @@ for el in corpo(V3DOCX):
         AR.insert(dopo[0] if dopo else stessa[-1] + 1, a); aggiunte.append(nome)
 assert sorted(aggiunte) == ['Falcione', 'Kukri'], aggiunte
 
-# ========== CORREZIONI (Vol. 5 3.0, Massy 30/11/2026) ==========
+# ========== CORREZIONI (Vol. 5 3.0, Massy 30/11/2026): dal 21/12/2026 sono nel Manuale dei Tesori v2.7.2 (passo v1.3) ==========
 # Errori del Manuale dei Tesori v2.7.1 sui talenti: da togliere quando il manuale li corregge.
 CORREZIONI = [   # (testo nel manuale, testo corretto, numero di sostituzioni atteso)
     ('Incantesimi apocalittici', 'Incantesimi disastrosi', 1),
