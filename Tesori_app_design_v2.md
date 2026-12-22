@@ -261,3 +261,4 @@ Fase 5 del grande aggiornamento dei talenti (`Vol5_Talenti_design_v8.md`). Confr
 | I8. Tema scuro | Richiesta di Massy (30/11/2026), come in Compagni: card «Aspetto» in fondo alla scheda Storico con «Tema»: Automatico (come il dispositivo, predefinito) / Chiaro / Scuro; scelta in `localStorage` con chiave a parte `tesori-tema` (fuori dallo stato `tesori_app_v1`); i colori scuri erano già nel CSS. Intestazioni delle tabelle con `--t-ink`. Il PDF resta chiaro |
 | I7. Test | `test_motore.js`, prova 9 (verghe, nomi, pietre ioun, Kukri e Falcione, fonte e segni delle liste, verga consacrati nel gruppo +2); prova 8 aggiornata (verghe +2 1–18, Fattucchiere 77/43/41) |
 
+Aggiornamento del 22/12/2026 (database v1.3.1): Manuale dei Tesori v2.7.3. Cambia solo la Tabarda del disincarnato (G10 #22): incorporea ma visibile, senza Piano Etereo; il testo si legge dal manuale. Test: prova 8c.

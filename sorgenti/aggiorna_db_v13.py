@@ -1,6 +1,6 @@
-"""Database v1.2 → v1.3: allineamento al Manuale dei Tesori v2.7.2 (21/12/2026).
+"""Database v1.2 → v1.3: allineamento al Manuale dei Tesori v2.7.2 (21/12/2026) e v2.7.3 (22/12/2026, database v1.3.1).
 
-Legge: tesori_db_v1.2.json, docx/Manuale_dei_Tesori_v2.7.2.docx, patch_272/ (gli stessi script p1–p8 che hanno fatto
+Legge: tesori_db_v1.2.json, docx/Manuale_dei_Tesori_v2.7.3.docx, patch_272/ (gli stessi script p1–p8 che hanno fatto
 il manuale 2.7.2 dal 2.7.1: le sostituzioni di testo si rifanno qui su tutti i testi del database).
 Scrive: tesori_db_v1.3.json (quello usato dall'app).
 - Righe dei gradi: nome in tabella = testo del manuale v2.7.2 (2.670 righe: G10 #189, G13 #186–187 nuove); righe diventate
@@ -8,7 +8,8 @@ Scrive: tesori_db_v1.3.json (quello usato dall'app).
   nome italiano = nome della tabella (i 284 nomi inglesi tradotti, gli strumenti dei bardi, Boccale del brindisi…).
 - Testi: sostituzioni di p1–p6 e p8, tag (T1–T5), prezzi e CD cambiati (I3–I7, I16), nomi originali con nomi propri tolti (G3–G5).
 - Le CORREZIONI di aggiorna_db_v12.py (talenti del Vol. 5) sono ora nel manuale 2.7.2: qui si controlla solo che il database
-  le abbia già."""
+  le abbia già.
+- v2.7.3: Tabarda del disincarnato (G10 #22) incorporea e visibile, senza Piano Etereo; il testo si legge dal manuale."""
 import copy, importlib, json, os, re, sys, types, zipfile
 from lxml import etree
 
@@ -22,7 +23,7 @@ tx = lambda e: ''.join(t.text or '' for t in e.iter(W + 't'))
 righe = lambda tbl: [[tx(tc) for tc in tr.findall(W + 'tc')] for tr in tbl.findall(W + 'tr')]
 
 # ---------- manuale v2.7.2: tabelle dei gradi ----------
-B = list(etree.fromstring(zipfile.ZipFile(P('docx', 'Manuale_dei_Tesori_v2.7.2.docx')).read('word/document.xml')).find(W + 'body'))
+B = list(etree.fromstring(zipfile.ZipFile(P('docx', 'Manuale_dei_Tesori_v2.7.3.docx')).read('word/document.xml')).find(W + 'body'))
 GR = {}
 for i, e in enumerate(B[:-1]):
     if e.tag == W + 'p' and B[i + 1].tag == W + 'tbl':
@@ -165,6 +166,14 @@ for x in S.get('bonus_set', []):
             pz['originale'] = ''; k += 1
 print('nomi originali tolti:', k)
 
+# ---------- v2.7.3: Tabarda del disincarnato (descrizione completa nelle note del grado 10) ----------
+INIZIO = '22 · Tabarda del disincarnato (Tabard of the disembodied): Torso, 6.000 mo. '
+voci = [tx(p).strip() for p in B if p.tag == W + 'p' and tx(p).strip().startswith(INIZIO)]
+assert len(voci) == 1, 'Tabarda del disincarnato non trovata nel manuale'
+tabarda = idx[('10', 22)]
+assert (tabarda['nome_tabella'], tabarda['slot'], tabarda['prezzo']) == ('Tabarda del disincarnato', 'Torso', 6000)
+tabarda.update(effetto=voci[0][len(INIZIO):], nota='', stato_nota='')
+
 # ---------- controlli ----------
 VM = S['verghe_metamagiche']
 for g, mod in (('+1', 'V1'), ('+2', 'V2')):
@@ -182,7 +191,7 @@ for g, rr in GR.items():
         if nomi[(g, n)] != t.replace('*', '').strip():
             err.append(f'G{g} #{n}: nome diverso dal manuale')
 
-db['versione'] = 'Tesori database v1.3 (Manuale dei Tesori v2.7.2, Vol. 3 2.6, Vol. 4 2.4.5, Vol. 5 3.0)'
+db['versione'] = 'Tesori database v1.3.1 (Manuale dei Tesori v2.7.3, Vol. 3 2.6, Vol. 4 2.4.5, Vol. 5 3.0)'
 json.dump(db, open(P('tesori_db_v1.3.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 fatte = sum(1 for *_, k in e.log if k)
 print(len(O), 'righe;', cambiate, 'righe cambiate,', nuove, 'nuove;', fatte, 'sostituzioni di testo trovate su', len(e.log))

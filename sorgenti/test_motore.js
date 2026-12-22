@@ -239,6 +239,15 @@ prova('8b. Manuale dei Tesori v2.7.2: righe nuove, doppioni, nomi e testi', () =
   return '2.670 righe';
 });
 
+// 8c. Manuale dei Tesori v2.7.3: Tabarda del disincarnato
+prova('8c. Manuale dei Tesori v2.7.3: Tabarda del disincarnato', () => {
+  const o = m.tabelle['10'][21];
+  assert(o.nome_italiano === 'Tabarda del disincarnato' && o.prezzo === 6000, 'riga G10 #22');
+  assert(/diventa incorporeo per 1 round\. Resta visibile/.test(o.effetto) && /metà dei danni alle creature corporee\.$/.test(o.effetto), 'testo del manuale');
+  assert(!/etere/i.test(o.effetto + o.nota), 'niente Piano Etereo');
+  return 'G10 #22';
+});
+
 // 9. Vol. 5 3.0, Vol. 4 2.4.5 e Vol. 3 2.6 (design v2, §I)
 prova('9. Talenti del Vol. 5, liste del Vol. 4, armi del Vol. 3 2.6', () => {
   const VM = S.verghe_metamagiche, n = g => VM.filter(v => v.verga === g).length;
