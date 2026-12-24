@@ -21,3 +21,6 @@ App dei Tesori per il Manuale dei Tesori v2.7.3 (database v1.3.1): tesori casual
 - Windows: Electron (`desktop/`); workflow `windows.yml` → Release `win-1.0.N` (portatile e installazione).
 - Icone e splash: `python3 sorgenti/icone.py`. Prima di ogni `node`: `export NODE_PATH=$(npm root -g)`.
 - Il PDF su Android usa Filesystem (cache) + Share; nel browser scarica il file.
+
+## Licenza
+Si può scaricare, usare e modificare gratuitamente; il programma e i testi originali non si possono vendere. Le regole di gioco sono distribuite con la Open Game License 1.0a. Dettagli in [LICENZE.md](LICENZE.md), testo completo in [OGL.md](OGL.md).
